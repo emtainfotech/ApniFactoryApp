@@ -1,3 +1,5 @@
+import 'package:apni_factory/model/product_category_list_model.dart'
+    show ProductSizeVariant;
 import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/provider/product_category_list_screen_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
@@ -32,6 +34,7 @@ class ProductCategoryPageScreen extends StatefulWidget {
 
 class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
   final Set<String> _addedItemKeys = {};
+  final Map<String, ProductSizeVariant> _selectedVariants = {};
   final ScrollController _gridScrollController = ScrollController();
 
   @override
@@ -513,34 +516,55 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                                     ),
                                   ),
 
-                                  // Products Grid
+                                  // Paired Adaptive 2-Column Product Matrix (prevents long-name clipping)
                                   Expanded(
-                                    child: GridView.builder(
+                                    child: ListView.builder(
                                       controller: _gridScrollController,
                                       padding: const EdgeInsets.fromLTRB(
                                           10, 10, 10, 80),
-                                      gridDelegate:
-                                          const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 2,
-                                        childAspectRatio: 0.54,
-                                        crossAxisSpacing: 8,
-                                        mainAxisSpacing: 8,
-                                      ),
-                                      itemCount: visibleProducts.length,
                                       physics: const BouncingScrollPhysics(),
-                                      itemBuilder: (context, index) {
-                                        final prod = visibleProducts[index];
-                                        final int pId = prod.pid ?? 0;
-                                        final String colorId = prod.colorid?.toString() ?? "0";
-                                        final String itemKey = '${pId}_${colorId}_${prod.name ?? ''}';
-                                        final bool isAdded =
-                                            _addedItemKeys.contains(itemKey);
+                                      itemCount: (visibleProducts.length / 2).ceil(),
+                                      itemBuilder: (context, rowIndex) {
+                                        final int firstIndex = rowIndex * 2;
+                                        final int secondIndex = firstIndex + 1;
+                                        final firstProd = visibleProducts[firstIndex];
+                                        final String firstKey =
+                                            '${firstProd.pid ?? 0}_${firstProd.colorid?.toString() ?? "0"}_${firstProd.name ?? ''}';
 
-                                        return _buildProductCard(
+                                        Widget firstCard = _buildProductCard(
                                           context,
-                                          prod,
-                                          isAdded,
-                                          itemKey,
+                                          firstProd,
+                                          _addedItemKeys.contains(firstKey),
+                                          firstKey,
+                                        );
+
+                                        Widget secondCard;
+                                        if (secondIndex < visibleProducts.length) {
+                                          final secondProd = visibleProducts[secondIndex];
+                                          final String secondKey =
+                                              '${secondProd.pid ?? 0}_${secondProd.colorid?.toString() ?? "0"}_${secondProd.name ?? ''}';
+                                          secondCard = _buildProductCard(
+                                            context,
+                                            secondProd,
+                                            _addedItemKeys.contains(secondKey),
+                                            secondKey,
+                                          );
+                                        } else {
+                                          secondCard = const SizedBox.shrink();
+                                        }
+
+                                        return Padding(
+                                          padding: const EdgeInsets.only(bottom: 10),
+                                          child: IntrinsicHeight(
+                                            child: Row(
+                                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                                              children: [
+                                                Expanded(child: firstCard),
+                                                const SizedBox(width: 8),
+                                                Expanded(child: secondCard),
+                                              ],
+                                            ),
+                                          ),
                                         );
                                       },
                                     ),
@@ -585,7 +609,20 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
   ) {
     final int pId = prod.pid ?? 0;
     final String colorId = prod.colorid?.toString() ?? "0";
-    final num price = prod.price ?? 0;
+    final List<ProductSizeVariant> variants =
+        (prod.attributes is List<ProductSizeVariant>)
+            ? prod.attributes as List<ProductSizeVariant>
+            : const <ProductSizeVariant>[];
+    final ProductSizeVariant? activeVariant =
+        _selectedVariants[itemKey] ?? (variants.isNotEmpty ? variants.first : null);
+    final num price = activeVariant?.price ?? prod.price ?? 0;
+    final int? effectiveAttrId = activeVariant?.attributeId ?? prod.attributeId;
+    final String displaySize =
+        (activeVariant?.packSize ?? prod.packSize ?? '').toString().trim();
+
+    final String shadeHex = (prod.hexcode ?? '').toString().trim();
+    final String shadeImage = (prod.hexcodeImage ?? '').toString().trim();
+    final bool hasShadeSwatch = shadeHex.isNotEmpty || shadeImage.isNotEmpty;
 
     return InkWell(
       onTap: () {
@@ -604,7 +641,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFEFEFEF)),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.03),
@@ -615,14 +652,17 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.max,
           children: [
-            // Thumbnail Image Area
-            Expanded(
-              flex: 5,
+            // Fixed-height Thumbnail Image Area so text grows cleanly downward
+            SizedBox(
+              height: 118,
+              width: double.infinity,
               child: Stack(
                 children: [
                   Container(
                     width: double.infinity,
+                    height: double.infinity,
                     decoration: const BoxDecoration(
                       color: Color(0xFFFAFAFA),
                       borderRadius:
@@ -651,25 +691,40 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                     ),
                   ),
 
-                  // Shade Dot / Swatch if available
-                  if (prod.hexcode != null &&
-                      prod.hexcode.toString().isNotEmpty)
+                  // Larger Square Shade Color Swatch
+                  if (hasShadeSwatch)
                     Positioned(
-                      top: 6,
-                      left: 6,
+                      top: 7,
+                      left: 7,
                       child: Container(
-                        width: 16,
-                        height: 16,
+                        width: 26,
+                        height: 26,
+                        padding: const EdgeInsets.all(1.5),
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _hexToColor(prod.hexcode.toString()),
-                          border: Border.all(color: Colors.white, width: 1.5),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: const Color(0xFF9CA3AF),
+                            width: 1,
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.15),
-                              blurRadius: 3,
+                              color: Colors.black.withOpacity(0.16),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
                             ),
                           ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: shadeHex.isNotEmpty
+                              ? Container(color: _hexToColor(shadeHex))
+                              : AppNetworkImage(
+                                  imageUrl: AppAssetImage.buildStorageImageUrl(
+                                      shadeImage),
+                                  fit: BoxFit.cover,
+                                  fallbackIcon: Icons.palette_outlined,
+                                ),
                         ),
                       ),
                     ),
@@ -677,26 +732,126 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
               ),
             ),
 
-            // Product Details Area (Tight spacing!)
+            // Adaptive Product Details Area (long product names shift content cleanly downward)
             Expanded(
-              flex: 4,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      prod.name ?? "",
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.secondaryColor,
-                        height: 1.2,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          prod.name ?? "",
+                          softWrap: true,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.secondaryColor,
+                            height: 1.28,
+                          ),
+                        ),
+                        if ((prod.color ?? '').toString().trim().isNotEmpty &&
+                            hasShadeSwatch) ...[
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: shadeHex.isNotEmpty
+                                      ? _hexToColor(shadeHex)
+                                      : const Color(0xFFF3F4F6),
+                                  borderRadius: BorderRadius.circular(3),
+                                  border: Border.all(
+                                    color: const Color(0xFF9CA3AF),
+                                    width: 0.8,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  prod.color.toString().trim(),
+                                  softWrap: true,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFF4B5563),
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (displaySize.isNotEmpty || variants.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          GestureDetector(
+                            onTap: variants.isNotEmpty
+                                ? () => _showVariantPickerSheet(
+                                      context,
+                                      prodName: prod.name?.toString() ?? "",
+                                      itemKey: itemKey,
+                                      productId: pId,
+                                      brandId: widget.bid.toString(),
+                                      variants: variants,
+                                      selectedAttributeId: effectiveAttrId,
+                                    )
+                                : null,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: variants.isNotEmpty
+                                    ? AppColors.primaryColor.withOpacity(0.08)
+                                    : const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: variants.isNotEmpty
+                                      ? AppColors.primaryColor.withOpacity(0.28)
+                                      : const Color(0xFFE5E7EB),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      displaySize.isNotEmpty
+                                          ? displaySize
+                                          : '${variants.length} Sizes',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: variants.isNotEmpty
+                                            ? AppColors.primaryColor
+                                            : const Color(0xFF4B5563),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (variants.isNotEmpty) ...[
+                                    const SizedBox(width: 2),
+                                    const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 13,
+                                      color: AppColors.primaryColor,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -718,7 +873,9 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                         ProductCartStepperButton(
                           productId: pId,
                           brandId: widget.bid.toString(),
-                          attributeId: (prod.attributeId != null && prod.attributeId! > 0) ? prod.attributeId.toString() : null,
+                          attributeId: (effectiveAttrId != null && effectiveAttrId > 0)
+                              ? effectiveAttrId.toString()
+                              : null,
                           isCompact: true,
                         ),
                       ],
@@ -730,6 +887,141 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  void _showVariantPickerSheet(
+    BuildContext context, {
+    required String prodName,
+    required String itemKey,
+    required int productId,
+    required String brandId,
+    required List<ProductSizeVariant> variants,
+    required int? selectedAttributeId,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        prodName.isNotEmpty ? prodName : 'Select Pack Size',
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.secondaryColor,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => Navigator.pop(sheetCtx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.45,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: variants.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final v = variants[idx];
+                      final bool isSelected = v.attributeId == selectedAttributeId;
+                      final num vPrice = v.price ?? 0;
+                      final String label = (v.packSize ?? '').trim().isNotEmpty
+                          ? v.packSize!.trim()
+                          : 'Standard Pack';
+                      return InkWell(
+                        onTap: () {
+                          setState(() {
+                            _selectedVariants[itemKey] = v;
+                          });
+                          Navigator.pop(sheetCtx);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.primaryColor.withOpacity(0.06)
+                                : const Color(0xFFFAFAFA),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.primaryColor
+                                  : const Color(0xFFE5E7EB),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      label,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.secondaryColor,
+                                      ),
+                                    ),
+                                    Text(
+                                      '₹${vPrice.toStringAsFixed(2)}',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              ProductCartStepperButton(
+                                productId: productId,
+                                brandId: brandId,
+                                attributeId: (v.attributeId != null && v.attributeId! > 0)
+                                    ? v.attributeId.toString()
+                                    : null,
+                                onAdded: () {
+                                  if (mounted) {
+                                    setState(() {
+                                      _selectedVariants[itemKey] = v;
+                                    });
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

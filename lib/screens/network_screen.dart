@@ -23,47 +23,39 @@ class _NetworkErrorScreenState extends State<NetworkErrorScreen> {
         size: 70,
       ),
       const SizedBox(
-        height: 20,
+        height: 18,
       ),
       Center(
-        child: Text("Something Went Wrong",
-            style: AppTextStyle.poppinsRegular14(
-                context: context, color: AppColors.primaryColor)),
+        child: Text(
+          "No Internet Connection",
+          style: AppTextStyle.poppinsRegular14(
+              context: context, color: AppColors.secondaryColor),
+        ),
+      ),
+      const SizedBox(height: 8),
+      const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 32),
+        child: Text(
+          "Please check your mobile data or Wi-Fi connection and tap Retry.",
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+        ),
       ),
       const SizedBox(
-        height: 40,
+        height: 28,
       ),
       InkWell(
           onTap: () {
-            Navigator.pushAndRemoveUntil(context, MaterialPageRoute(
-              builder: (context) {
-                return SignInScreen();
-              },
-            ), (route) => false);
             SharedPref.getUserLoginId().then((value) {
-              if (value.isNotEmpty) {
-                Navigator.pushAndRemoveUntil(context, MaterialPageRoute(
-                  builder: (context) {
-                    return AllScreen();
-                  },
-                ), (route) => false);
-              } else {
-                Navigator.pushAndRemoveUntil(context, MaterialPageRoute(
-                  builder: (context) {
-                    return SignInScreen();
-                  },
-                ), (route) => false);
-              }
+              if (!context.mounted) return;
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => value.isNotEmpty ? AllScreen() : SignInScreen(),
+                ),
+                (route) => false,
+              );
             });
-            // SharedPref.getToken().then((value) {
-            //   if (value.isNotEmpty) {
-            //     Navigator.pushNamedAndRemoveUntil(
-            //         context, RouteName.allScreen, (route) => false);
-            //   } else {
-            //     Navigator.pushNamedAndRemoveUntil(context,
-            //         RouteName.createAccountScreen, (route) => false);
-            //   }
-            // });
           },
           child: Container(
               height: 50,

@@ -88,7 +88,7 @@ void clearSearch() {
         } else {
           loadingSearch = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "No matching brands found. Please try a different search.");
           notifyListeners();
         }
       } else {

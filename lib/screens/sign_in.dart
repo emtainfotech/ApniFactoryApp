@@ -163,11 +163,331 @@ class _SignInScreenState extends State<SignInScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 16),
 
+                          // Mode Toggle: Password Login vs WhatsApp Mobile OTP Login
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => provider.toggleLoginMode(false),
+                                    borderRadius: BorderRadius.circular(9),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: !provider.isOtpLoginMode
+                                            ? Colors.white
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(9),
+                                        boxShadow: !provider.isOtpLoginMode
+                                            ? [
+                                                BoxShadow(
+                                                  color: Colors.black.withOpacity(0.05),
+                                                  blurRadius: 4,
+                                                ),
+                                              ]
+                                            : null,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.lock_outline_rounded,
+                                            size: 15,
+                                            color: !provider.isOtpLoginMode
+                                                ? const Color(0xFF0F172A)
+                                                : const Color(0xFF64748B),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            "Password",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 12,
+                                              fontWeight: !provider.isOtpLoginMode
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: !provider.isOtpLoginMode
+                                                  ? const Color(0xFF0F172A)
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => provider.toggleLoginMode(true),
+                                    borderRadius: BorderRadius.circular(9),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: provider.isOtpLoginMode
+                                            ? Colors.white
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(9),
+                                        boxShadow: provider.isOtpLoginMode
+                                            ? [
+                                                BoxShadow(
+                                                  color: Colors.black.withOpacity(0.05),
+                                                  blurRadius: 4,
+                                                ),
+                                              ]
+                                            : null,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.chat_rounded,
+                                            size: 15,
+                                            color: provider.isOtpLoginMode
+                                                ? const Color(0xFF16A34A)
+                                                : const Color(0xFF64748B),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            "WhatsApp OTP",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 12,
+                                              fontWeight: provider.isOtpLoginMode
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: provider.isOtpLoginMode
+                                                  ? const Color(0xFF15803D)
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+
+                          if (provider.isOtpLoginMode) ...[
+                            Text(
+                              "Registered Mobile / WhatsApp Number",
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF334155),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: TextFormField(
+                                controller: provider.mobileOtpController,
+                                keyboardType: TextInputType.phone,
+                                maxLength: 13,
+                                textInputAction: provider.otpSent
+                                    ? TextInputAction.next
+                                    : TextInputAction.done,
+                                onChanged: provider.onMobileNumberChanged,
+                                onFieldSubmitted: (_) {
+                                  if (!provider.otpSent && !provider.loadingOtp) {
+                                    provider.sendLoginOtp(height, context: context);
+                                  }
+                                },
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF0F172A),
+                                ),
+                                decoration: InputDecoration(
+                                  counterText: "",
+                                  hintText: "10-digit WhatsApp mobile number",
+                                  hintStyle: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    color: const Color(0xFF94A3B8),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.phone_android_rounded,
+                                    color: Color(0xFF16A34A),
+                                    size: 19,
+                                  ),
+                                  suffixIcon: TextButton(
+                                    onPressed: (provider.loadingOtp || provider.otpResendSeconds > 0)
+                                        ? null
+                                        : () async {
+                                            HapticFeedback.lightImpact();
+                                            await provider.sendLoginOtp(
+                                              height,
+                                              context: context,
+                                            );
+                                          },
+                                    child: provider.loadingOtp
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          )
+                                        : Text(
+                                            provider.otpResendSeconds > 0
+                                                ? "${provider.otpResendSeconds}s"
+                                                : (provider.otpSent ? "Resend" : "Send OTP"),
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: provider.otpResendSeconds > 0
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF16A34A),
+                                            ),
+                                          ),
+                                  ),
+                                  border: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                ),
+                              ),
+                            ),
+                            if (provider.otpSent) ...[
+                              const SizedBox(height: 14),
+                              Text(
+                                "Enter 4-Digit WhatsApp OTP",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF334155),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0FDF4),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: const Color(0xFF86EFAC)),
+                                ),
+                                child: TextFormField(
+                                  controller: provider.otpController,
+                                  keyboardType: TextInputType.number,
+                                  maxLength: 4,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) {
+                                    if (!provider.loadingLogin) {
+                                      provider.loginWithOtp(height, context: context);
+                                    }
+                                  },
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 6,
+                                    color: const Color(0xFF0F172A),
+                                  ),
+                                  decoration: InputDecoration(
+                                    counterText: "",
+                                    hintText: "----",
+                                    hintStyle: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      color: const Color(0xFF94A3B8),
+                                    ),
+                                    prefixIcon: const Icon(
+                                      Icons.verified_user_outlined,
+                                      color: Color(0xFF16A34A),
+                                      size: 19,
+                                    ),
+                                    border: InputBorder.none,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 18),
+                            InkWell(
+                              onTap: provider.loadingLogin
+                                  ? null
+                                  : () async {
+                                      HapticFeedback.lightImpact();
+                                      if (!provider.otpSent) {
+                                        await provider.sendLoginOtp(
+                                          height,
+                                          context: context,
+                                        );
+                                      } else {
+                                        await provider.loginWithOtp(
+                                          height,
+                                          context: context,
+                                        );
+                                      }
+                                    },
+                              borderRadius: BorderRadius.circular(12),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFF16A34A), Color(0xFF15803D)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF16A34A).withOpacity(0.32),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Center(
+                                  child: provider.loadingLogin || provider.loadingOtp
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              provider.otpSent
+                                                  ? "Verify OTP & Sign In"
+                                                  : "Send WhatsApp OTP",
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white,
+                                                letterSpacing: 0.2,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            const Icon(
+                                              Icons.arrow_forward_rounded,
+                                              color: Colors.white,
+                                              size: 18,
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ] else ...[
                           // Email / Mobile Field
                           Text(
-                            "Email Address",
+                            "Email Address / Mobile",
                             style: GoogleFonts.poppins(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -356,6 +676,7 @@ class _SignInScreenState extends State<SignInScreen> {
                               ),
                             ),
                           ),
+                          ],
                         ],
                       ),
                     ),

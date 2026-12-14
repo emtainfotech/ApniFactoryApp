@@ -1,5 +1,7 @@
+import 'package:apni_factory/api_services/creator_api_services.dart';
 import 'package:apni_factory/provider/homeScreen_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/screens/address_screen.dart';
 import 'package:apni_factory/screens/change_password_screen.dart';
 import 'package:apni_factory/screens/Coupon_offer_screen.dart';
@@ -7,6 +9,7 @@ import 'package:apni_factory/screens/faq_screen.dart';
 import 'package:apni_factory/screens/order_history_screen.dart';
 import 'package:apni_factory/screens/pages_screen.dart';
 import 'package:apni_factory/screens/policies_screen.dart';
+import 'package:apni_factory/screens/return_list_screen.dart';
 import 'package:apni_factory/screens/send_feedback_screen.dart';
 import 'package:apni_factory/screens/sign_in.dart';
 import 'package:apni_factory/screens/ticket_screen.dart';
@@ -30,6 +33,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? userName;
   String? userEmail;
   String? userMobile;
+  String? userImage;
 
   @override
   void initState() {
@@ -41,13 +45,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final name = await SharedPref.getUserName();
     final email = await SharedPref.getUserEmailId();
     final mobile = await SharedPref.getUserMobile();
+    final image = await SharedPref.getUserImage();
     if (mounted) {
       setState(() {
         userName = name;
         userEmail = email;
         userMobile = mobile;
+        userImage = image;
       });
     }
+    try {
+      if (!mounted) return;
+      final profile = await CreatorApiServices.getProfileDetails(context);
+      if (profile != null && profile.code == 100 && profile.data != null) {
+        final d = profile.data!;
+        final freshName = (d.name ?? '').trim();
+        final freshEmail = (d.email ?? '').trim();
+        final freshMobile = (d.whatsappno ?? '').trim().isNotEmpty
+            ? d.whatsappno!.trim()
+            : (d.mobile ?? '').trim();
+        final freshImage = (d.image ?? '').trim();
+        if (freshName.isNotEmpty) await SharedPref.setUserName(freshName);
+        if (freshEmail.isNotEmpty) await SharedPref.setUserEmailId(freshEmail);
+        if (freshMobile.isNotEmpty) await SharedPref.setUserMobile(freshMobile);
+        await SharedPref.setUserImage(freshImage);
+        if (mounted) {
+          setState(() {
+            if (freshName.isNotEmpty) userName = freshName;
+            if (freshEmail.isNotEmpty) userEmail = freshEmail;
+            if (freshMobile.isNotEmpty) userMobile = freshMobile;
+            userImage = freshImage;
+          });
+        }
+      }
+    } catch (_) {}
   }
 
   @override
@@ -81,6 +112,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     title: "My Orders",
                     subtitle: "Track live shipments, invoices & reorders",
                     onTap: () => _navigate(context, const OrderHistoryScreen()),
+                  ),
+                  _buildMenuTile(
+                    icon: Icons.assignment_return_outlined,
+                    iconColor: const Color(0xFFB91C1C),
+                    iconBg: const Color(0xFFFEF2F2),
+                    title: "My Returns & Refunds",
+                    subtitle: "Track RMA status, pickups, refunds & replacements",
+                    onTap: () => _navigate(context, const ReturnListScreen()),
                   ),
                   _buildMenuTile(
                     icon: Icons.favorite_outline_rounded,
@@ -262,9 +301,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            Color(0xFF0F172A), // Slate 900
-            Color(0xFF1E293B), // Slate 800
-            Color(0xFF334155), // Slate 700
+            Color(0xFF7F1D1D), // Deep Crimson
+            Color(0xFF991B1B), // ApniFactory Red Dark
+            Color(0xFFDC2626), // Vibrant Brand Red
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -272,8 +311,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black26,
-            blurRadius: 16,
+            color: Color(0x40991B1B),
+            blurRadius: 18,
             offset: Offset(0, 6),
           ),
         ],
@@ -328,34 +367,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
           // Avatar + User Details
           Row(
             children: [
-              // Avatar
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFF97316), Color(0xFFEA580C)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+              // Avatar (shows uploaded profile image / company logo or initial)
+              InkWell(
+                onTap: () => _navigate(context, const YourProfileScreen()),
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 66,
+                  height: 66,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFEF4444), Color(0xFFB91C1C)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.22),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                    border: Border.all(color: Colors.white, width: 2.5),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFEA580C).withOpacity(0.4),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                  border: Border.all(color: Colors.white, width: 2.5),
-                ),
-                child: Center(
-                  child: Text(
-                    initial,
-                    style: GoogleFonts.poppins(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
+                  child: ClipOval(
+                    child: (userImage != null && userImage!.trim().isNotEmpty)
+                        ? AppNetworkImage(
+                            imageUrl: AppAssetImage.buildStorageImageUrl(userImage),
+                            width: 66,
+                            height: 66,
+                            fit: BoxFit.cover,
+                            fallbackIcon: Icons.person_rounded,
+                          )
+                        : Center(
+                            child: Text(
+                              initial,
+                              style: GoogleFonts.poppins(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -379,11 +432,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      userMobile ?? (userEmail ?? "Member Account"),
+                      (userMobile?.trim().isNotEmpty ?? false)
+                          ? userMobile!
+                          : ((userEmail?.trim().isNotEmpty ?? false)
+                              ? userEmail!
+                              : "Member Account"),
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
-                        color: const Color(0xFF94A3B8),
+                        color: Colors.white.withOpacity(0.88),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -392,21 +449,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withOpacity(0.2),
+                        color: Colors.white.withOpacity(0.18),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
+                        border: Border.all(color: Colors.white.withOpacity(0.35)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.verified_rounded, size: 12, color: Color(0xFF34D399)),
+                          const Icon(Icons.verified_rounded, size: 12, color: Colors.white),
                           const SizedBox(width: 4),
                           Text(
                             "Verified B2B Direct Account",
                             style: GoogleFonts.poppins(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF34D399),
+                              color: Colors.white,
                               letterSpacing: 0.3,
                             ),
                           ),
@@ -634,8 +691,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _navigate(BuildContext context, Widget screen) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  Future<void> _navigate(BuildContext context, Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    _loadUserData();
   }
 
   void _showLogoutDialog(BuildContext context) {

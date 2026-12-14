@@ -15,6 +15,7 @@ void main() async {
   try {
     await Firebase.initializeApp();
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    await NotificationServices.ensureChannelCreated();
   } catch (_) {
     // Allow app startup to degrade gracefully when push services are unavailable.
   }

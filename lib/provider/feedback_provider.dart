@@ -68,12 +68,12 @@ class FeedbackProvider extends ChangeNotifier {
         } else {
           loadingPostFeedback = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to submit your feedback right now. Please try again.");
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter Feedback");
+            height: height, message: "Please enter your feedback before submitting.");
         notifyListeners();
       }
     } catch (e) {

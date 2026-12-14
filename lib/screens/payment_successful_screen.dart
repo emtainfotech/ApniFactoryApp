@@ -1,15 +1,17 @@
+import 'package:apni_factory/api_services/creator_api_services.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/textstyle.dart';
 import 'package:apni_factory/res/widgets/round_button.dart';
 import 'package:apni_factory/screens/all_screen.dart';
-import 'package:apni_factory/screens/home_screen.dart';
 import 'package:apni_factory/screens/order_history_screen.dart';
-import 'package:apni_factory/screens/track_order_screen.dart';
+import 'package:apni_factory/shared_pref.dart';
+import 'package:apni_factory/utils.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 class PaymentSuccessfulScreen extends StatefulWidget {
-  const PaymentSuccessfulScreen({super.key});
+  final String? orderNo;
+  const PaymentSuccessfulScreen({super.key, this.orderNo});
 
   @override
   State<PaymentSuccessfulScreen> createState() =>
@@ -17,6 +19,39 @@ class PaymentSuccessfulScreen extends StatefulWidget {
 }
 
 class _PaymentSuccessfulScreenState extends State<PaymentSuccessfulScreen> {
+  bool _sendingWhatsapp = false;
+
+  Future<void> _sendOrderConfirmationTemplate(double height) async {
+    setState(() => _sendingWhatsapp = true);
+    try {
+      final String customerId = await SharedPref.getUserLoginId();
+      final String mobile = await SharedPref.getUserMobile();
+      final String orderNo = widget.orderNo?.trim().isNotEmpty == true
+          ? widget.orderNo!.trim()
+          : 'RECENT-ORDER';
+      final res = await CreatorApiServices.sendWhatsappTemplate(
+        actionon: 'order_placed',
+        customerId: customerId,
+        mobile: mobile,
+        orderNo: orderNo,
+        status: 'Order Placed',
+        note: 'Thank you for shopping with Apni Factory.',
+      );
+      if (!mounted) return;
+      Utils.commonSnackBar(
+        context,
+        height: height,
+        message: res['ok'] == true
+            ? 'WhatsApp confirmation template sent!'
+            : (res['message']?.toString() ??
+                'Could not send WhatsApp confirmation'),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sendingWhatsapp = false);
+      }
+    }
+  }
   @override
   Widget build(BuildContext context) {
     double height = MediaQuery.of(context).size.height;
@@ -120,7 +155,42 @@ class _PaymentSuccessfulScreenState extends State<PaymentSuccessfulScreen> {
           //       )),
           // ),
           SizedBox(
-            height: height / 20,
+            height: height / 28,
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: width / 10),
+            child: SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: _sendingWhatsapp
+                    ? null
+                    : () => _sendOrderConfirmationTemplate(height),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF15803D),
+                  side: const BorderSide(color: Color(0xFF16A34A)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: _sendingWhatsapp
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chat_rounded, size: 18),
+                label: Text(
+                  _sendingWhatsapp
+                      ? "Sending WhatsApp..."
+                      : "Send Order Copy on WhatsApp",
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: height / 60,
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: width / 10),

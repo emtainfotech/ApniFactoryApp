@@ -108,7 +108,7 @@ class ProductDetailProvider extends ChangeNotifier {
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter All Details");
+            height: height, message: "Please write a review before submitting.");
       }
     } catch (e) {
       loadingProductReview = false;
@@ -126,13 +126,13 @@ class ProductDetailProvider extends ChangeNotifier {
 
 
   List<Map<String, String>> getAttributesList({required int id}) {
-    return productDetailModel!.data!.attributes!.where((entry) => entry.attributeid == id).map((entry) {
+    final attrs = productDetailModel?.data?.attributes ?? const [];
+    return attrs.where((entry) => entry.attributeid == id && id > 0).map((entry) {
       return {
         "id": entry.attributeid.toString(),
         "qty": "1",
       };
     }).toList();
-   
   }
 
   bool loadingAddToCart = false;
@@ -146,6 +146,14 @@ class ProductDetailProvider extends ChangeNotifier {
       required List attributes,
       required int brandid,
       bool replaceCart = false}) async {
+    if (attributes.isEmpty) {
+      Utils.commonSnackBar(
+        globalContext,
+        height: height,
+        message: "Please select a valid pack size",
+      );
+      return;
+    }
     try {
       loadingAddToCart = true;
       notifyListeners();
@@ -160,20 +168,21 @@ class ProductDetailProvider extends ChangeNotifier {
       log(attributes.toString());
       notifyListeners();
       if (addToCartModel != null && addToCartModel?.code == 100) {
-        loadingAddToCart = false;
         if (globalContext.mounted) {
-          Provider.of<CartScreenProvider>(globalContext, listen: false)
+          await Provider.of<CartScreenProvider>(globalContext, listen: false)
               .userCart(context: globalContext, isSilent: true);
         }
-        Navigator.push(globalContext, MaterialPageRoute(
-          builder: (context) {
-            return CartScreen();
-          },
-        ));
-        Utils.commonSnackBar(globalContext,
-            height: height, message: addToCartModel?.msg.toString() ?? "");
-
+        loadingAddToCart = false;
         notifyListeners();
+        if (globalContext.mounted) {
+          Navigator.push(globalContext, MaterialPageRoute(
+            builder: (context) {
+              return CartScreen();
+            },
+          ));
+          Utils.commonSnackBar(globalContext,
+              height: height, message: addToCartModel?.msg.toString() ?? "");
+        }
       } else if (addToCartModel != null && addToCartModel?.code == 409) {
         loadingAddToCart = false;
         notifyListeners();
@@ -200,9 +209,10 @@ class ProductDetailProvider extends ChangeNotifier {
         }
       } else if (addToCartModel != null && addToCartModel?.code == 500) {
         loadingAddToCart = false;
-
-        Utils.commonSnackBar(globalContext,
-            height: height, message: addToCartModel!.msg.toString());
+        if (globalContext.mounted) {
+          Utils.commonSnackBar(globalContext,
+              height: height, message: addToCartModel!.msg.toString());
+        }
       } else {
         loadingAddToCart = false;
         notifyListeners();

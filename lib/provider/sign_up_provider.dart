@@ -191,37 +191,37 @@ class SignUpProvider extends ChangeNotifier {
                 } else {
                   loadingSignUp = false;
                   Utils.commonSnackBar(context,
-                      height: height, message: "Please verify Mobile Number");
+                      height: height, message: "Please verify your mobile number via OTP.");
                   notifyListeners();
                 }
               } else {
                 loadingSignUp = false;
                 Utils.commonSnackBar(context,
-                    height: height, message: "Please verify Email");
+                    height: height, message: "Please verify your email address via OTP.");
                 notifyListeners();
               }
             } else {
               loadingSignUp = false;
               Utils.commonSnackBar(context,
                   height: height,
-                  message: "Confirm Password should be same as password");
+                  message: "Passwords do not match. Please re-enter carefully.");
               notifyListeners();
             }
           } else {
             loadingSignUp = false;
             Utils.commonSnackBar(context,
-                height: height, message: "Enter Correct Email");
+                height: height, message: "Please enter a valid email address.");
             notifyListeners();
           }
         } else {
           loadingSignUp = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Password should be greater than 6");
+              height: height, message: "Password must be at least 6 characters long.");
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter all details");
+            height: height, message: "Please fill in all required registration details.");
         notifyListeners();
       }
     } catch (e) {
@@ -258,19 +258,19 @@ class SignUpProvider extends ChangeNotifier {
           loadingGetEmailOtp = false;
 
           notifyListeners();
-        } else if (getOtpModel != null && getOtpModel.code == 500) {
+        } else if (getOtpModel != null && getOtpModel.code != 100) {
           loadingGetEmailOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: getOtpModel.msg.toString());
+              height: height, message: getOtpModel.msg ?? "Unable to send email OTP.");
           notifyListeners();
         } else {
           loadingGetEmailOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to send email OTP right now. Please try again.");
           notifyListeners();
         }
       } else {
-        Utils.commonSnackBar(context, height: height, message: "Enter Email");
+        Utils.commonSnackBar(context, height: height, message: "Please enter a valid email address.");
         notifyListeners();
       }
     } catch (e) {
@@ -304,20 +304,20 @@ class SignUpProvider extends ChangeNotifier {
           loadingVerifyEmailOtp = false;
 
           notifyListeners();
-        } else if (verifyOtpModel != null && verifyOtpModel?.code == 500) {
+        } else if (verifyOtpModel != null && verifyOtpModel?.code != 100) {
           loadingVerifyEmailOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel!.msg.toString());
+              height: height, message: verifyOtpModel?.msg ?? "Invalid email OTP. Please check and try again.");
           notifyListeners();
         } else {
           loadingVerifyEmailOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to verify email OTP right now. Please try again.");
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter Email & Otp");
+            height: height, message: "Please enter your email address and verification OTP.");
         notifyListeners();
       }
     } catch (e) {
@@ -351,20 +351,20 @@ class SignUpProvider extends ChangeNotifier {
           loadingGetMobileOtp = false;
 
           notifyListeners();
-        } else if (getOtpModel != null && getOtpModel.code == 500) {
+        } else if (getOtpModel != null && getOtpModel.code != 100) {
           loadingGetMobileOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: getOtpModel.msg.toString());
+              height: height, message: getOtpModel.msg ?? "Unable to send WhatsApp OTP.");
           notifyListeners();
         } else {
           loadingGetMobileOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to send WhatsApp OTP right now. Please try again.");
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter Mobile No");
+            height: height, message: "Please enter a valid 10-digit WhatsApp mobile number.");
         notifyListeners();
       }
     } catch (e) {
@@ -400,20 +400,20 @@ class SignUpProvider extends ChangeNotifier {
           loadingVerifyMobileOtp = false;
 
           notifyListeners();
-        } else if (verifyOtpModel != null && verifyOtpModel?.code == 500) {
+        } else if (verifyOtpModel != null && verifyOtpModel?.code != 100) {
           loadingVerifyMobileOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel!.msg.toString());
+              height: height, message: verifyOtpModel?.msg ?? "Invalid mobile OTP. Please check and try again.");
           notifyListeners();
         } else {
           loadingVerifyMobileOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to verify mobile OTP right now. Please try again.");
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter Mobile Number & Otp");
+            height: height, message: "Please enter your mobile number and the 4-digit OTP.");
         notifyListeners();
       }
     } catch (e) {

@@ -27,8 +27,17 @@ class _NotificationScreenState extends State<NotificationScreen> {
   }
 
   Future<void> _loadNotifications() async {
-    await Provider.of<HomeScreenProvider>(context, listen: false)
-        .notification(context: context);
+    final provider = Provider.of<HomeScreenProvider>(context, listen: false);
+    await provider.notification(context: context);
+    final items = provider.notificationModel?.data ?? [];
+    int maxId = 0;
+    for (final item in items) {
+      final int id = item.id ?? 0;
+      if (id > maxId) maxId = id;
+    }
+    if (maxId > 0) {
+      await NotificationServices.markBgSeenUpTo(maxId);
+    }
   }
 
   @override

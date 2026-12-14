@@ -92,19 +92,19 @@ class ForgotPasswordProvider extends ChangeNotifier {
           loadingGetOtp = false;
 
           notifyListeners();
-        } else if (getOtpModel != null && getOtpModel.code == 500) {
+        } else if (getOtpModel != null && getOtpModel.code != 100) {
           loadingGetOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: getOtpModel.msg.toString());
+              height: height, message: getOtpModel.msg ?? "Unable to send OTP. Please try again.");
           notifyListeners();
         } else {
           loadingGetOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to send OTP right now. Please try again.");
           notifyListeners();
         }
       } else {
-        Utils.commonSnackBar(context, height: height, message: "Enter Email");
+        Utils.commonSnackBar(context, height: height, message: "Please enter your registered mobile number or email.");
         notifyListeners();
       }
     } catch (e) {
@@ -140,20 +140,20 @@ class ForgotPasswordProvider extends ChangeNotifier {
             context,
             MaterialPageRoute(builder: (_) => ResetPasswordScreen()),
           );
-        } else if (verifyOtpModel != null && verifyOtpModel?.code == 500) {
+        } else if (verifyOtpModel != null && verifyOtpModel?.code != 100) {
           loadingVerifyOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel!.msg.toString());
+              height: height, message: verifyOtpModel?.msg ?? "Invalid OTP. Please check and try again.");
           notifyListeners();
         } else {
           loadingVerifyOtp = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to verify OTP right now. Please try again.");
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter Email & Otp");
+            height: height, message: "Please enter your mobile number/email and 4-digit OTP.");
         notifyListeners();
       }
     } catch (e) {
@@ -197,20 +197,20 @@ class ForgotPasswordProvider extends ChangeNotifier {
 
           notifyListeners();
         } else if (resetPasswordModel != null &&
-            resetPasswordModel.code == 500) {
+            resetPasswordModel.code != 100) {
           loadingResetPassword = false;
           Utils.commonSnackBar(context,
-              height: height, message: resetPasswordModel.msg.toString());
+              height: height, message: resetPasswordModel.msg ?? "Unable to update password. Please try again.");
           notifyListeners();
         } else {
           loadingResetPassword = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to reset your password right now. Please try again.");
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter Password more than 6 letter");
+            height: height, message: "Please enter a new password of at least 6 characters.");
         notifyListeners();
       }
     } catch (e) {

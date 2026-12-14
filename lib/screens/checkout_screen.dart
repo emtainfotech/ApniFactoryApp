@@ -9,6 +9,7 @@ import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart
 import 'package:apni_factory/res/widgets/round_button.dart';
 import 'package:apni_factory/screens/payment_failure_screen.dart';
 import 'package:apni_factory/screens/payment_successful_screen.dart';
+import 'package:apni_factory/shared_pref.dart';
 import 'package:flutter/material.dart';
 import 'package:payu_checkoutpro_flutter/PayUConstantKeys.dart';
 import 'package:payu_checkoutpro_flutter/payu_checkoutpro_flutter.dart';
@@ -29,6 +30,64 @@ class _CheckOutScreenState extends State<CheckOutScreen>
     implements PayUCheckoutProProtocol {
   String? serverHash;
   bool _isSubmittingOrder = false;
+
+  String _cleanTenDigitPhone(String? raw) {
+    final String digits = (raw ?? '').replaceAll(RegExp(r'\D'), '');
+    if (digits.length >= 10) {
+      return digits.substring(digits.length - 10);
+    }
+    return '';
+  }
+
+  Future<String?> _promptForPayuPhoneDialog() async {
+    final TextEditingController phoneCtrl = TextEditingController();
+    final String? entered = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mobile Number Required'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter your 10-digit mobile number to proceed with PayU checkout:',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              maxLength: 10,
+              decoration: const InputDecoration(
+                labelText: '10-Digit Mobile Number',
+                hintText: '98XXXXXXXX',
+                border: OutlineInputBorder(),
+                counterText: '',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, null),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final cleaned = _cleanTenDigitPhone(phoneCtrl.text);
+              if (cleaned.length == 10) {
+                Navigator.pop(ctx, cleaned);
+              }
+            },
+            child: const Text('Continue to Pay'),
+          ),
+        ],
+      ),
+    );
+    phoneCtrl.dispose();
+    return entered;
+  }
   @override
   void initState() {
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
@@ -160,7 +219,7 @@ class _CheckOutScreenState extends State<CheckOutScreen>
                                                           .secondaryColor),
                                                 ),
                                                 Text(
-                                                  (provider.orderModel?.payuMode == 'production')
+                                                  ((provider.orderModel?.payuEnvironment ?? ApiConfig.payuEnvironment) == '0')
                                                       ? "PayU Live Production Gateway"
                                                       : "PayU UAT Gateway (Auto-switches to Live with production keys)",
                                                   style: const TextStyle(
@@ -234,33 +293,113 @@ class _CheckOutScreenState extends State<CheckOutScreen>
                                                 ? jsonDecode(
                                                     orderData.address ?? "")
                                                 : orderData.address;
-                                        phone = addressJson['phoneno'] ?? "";
+                                        if (addressJson is Map) {
+                                          phone = _cleanTenDigitPhone(
+                                              addressJson['phoneno']
+                                                  ?.toString());
+                                        }
                                       } catch (e) {
                                         ApiClient.safeLog('CheckOutScreen',
                                             'Address parse failed');
                                       }
                                     }
+                                    if (phone.isEmpty) {
+                                      phone = _cleanTenDigitPhone(
+                                          hashParameter.phone);
+                                    }
+                                    if (phone.isEmpty) {
+                                      phone = _cleanTenDigitPhone(
+                                          await SharedPref.getUserMobile());
+                                    }
+                                    if (phone.isEmpty && mounted) {
+                                      try {
+                                        final profile =
+                                            await CreatorApiServices
+                                                .getProfileDetails(context);
+                                        phone = _cleanTenDigitPhone(
+                                            profile?.data?.mobile);
+                                        if (phone.isEmpty) {
+                                          phone = _cleanTenDigitPhone(
+                                              profile?.data?.whatsappno);
+                                        }
+                                        if (phone.isNotEmpty) {
+                                          await SharedPref.setUserMobile(phone);
+                                        }
+                                      } catch (_) {}
+                                    }
+                                    if (phone.length < 10) {
+                                      if (!mounted) return;
+                                      final String? prompted =
+                                          await _promptForPayuPhoneDialog();
+                                      if (prompted == null ||
+                                          prompted.length < 10) {
+                                        return;
+                                      }
+                                      phone = prompted;
+                                      await SharedPref.setUserMobile(phone);
+                                    }
+
+                                    final String merchantKey =
+                                        (hashParameter.key ?? '').trim();
                                     final String txnId =
-                                        hashParameter.txnid?.toString() ?? "";
+                                        (hashParameter.txnid ?? '').trim();
                                     final String amount =
-                                        hashParameter.amount?.toString() ?? "0.00";
+                                        (hashParameter.amount ?? '0.00').trim();
                                     final String productInfo =
-                                        hashParameter.productinfo?.toString() ?? "Order";
+                                        (hashParameter.productinfo ?? '')
+                                                .trim()
+                                                .isNotEmpty
+                                            ? hashParameter.productinfo!.trim()
+                                            : "Order_$txnId";
                                     final String firstName =
-                                        hashParameter.firstname?.toString() ?? "Buyer";
+                                        (hashParameter.firstname ?? '')
+                                                .trim()
+                                                .isNotEmpty
+                                            ? hashParameter.firstname!.trim()
+                                            : "Buyer";
                                     final String email =
-                                        hashParameter.email?.toString() ?? "";
+                                        (hashParameter.email ?? '')
+                                                .trim()
+                                                .isNotEmpty
+                                            ? hashParameter.email!.trim()
+                                            : "buyer@apnifactory.com";
+                                    final String surl =
+                                        (orderModel.surl ?? '').trim().isNotEmpty
+                                            ? orderModel.surl!.trim()
+                                            : "${ApiConfig.baseUrl}order/transection/success";
+                                    final String furl =
+                                        (orderModel.furl ?? '').trim().isNotEmpty
+                                            ? orderModel.furl!.trim()
+                                            : "${ApiConfig.baseUrl}order/transection/failed";
                                     final String resolvedEnv =
                                         (orderModel.payuEnvironment ?? '').isNotEmpty
                                             ? orderModel.payuEnvironment!
                                             : ApiConfig.payuEnvironment;
 
+                                    if (merchantKey.isEmpty ||
+                                        txnId.isEmpty ||
+                                        (double.tryParse(amount) ?? 0) <= 0) {
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Invalid PayU merchant or amount configuration.',
+                                          ),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                      return;
+                                    }
+
+                                    final String userCred =
+                                        "$merchantKey:$email";
+
                                     provider.checkoutPro.openCheckoutScreen(
                                       payUPaymentParams: {
-                                        PayUPaymentParamKey.key:
-                                            orderModel.hashparameter?.key,
+                                        PayUPaymentParamKey.key: merchantKey,
                                         PayUPaymentParamKey.userCredential:
-                                            "default",
+                                            userCred,
                                         PayUPaymentParamKey.transactionId:
                                             txnId,
                                         PayUPaymentParamKey.amount: amount,
@@ -270,26 +409,29 @@ class _CheckOutScreenState extends State<CheckOutScreen>
                                             firstName,
                                         PayUPaymentParamKey.email: email,
                                         PayUPaymentParamKey.phone: phone,
-                                        PayUPaymentParamKey.ios_surl:
-                                            orderModel.surl,
-                                        PayUPaymentParamKey.ios_furl:
-                                            orderModel.furl,
-                                        PayUPaymentParamKey.android_surl:
-                                            orderModel.surl,
-                                        PayUPaymentParamKey.android_furl:
-                                            orderModel.furl,
+                                        PayUPaymentParamKey.ios_surl: surl,
+                                        PayUPaymentParamKey.ios_furl: furl,
+                                        PayUPaymentParamKey.android_surl: surl,
+                                        PayUPaymentParamKey.android_furl: furl,
                                         PayUPaymentParamKey.environment:
                                             resolvedEnv,
                                         PayUPaymentParamKey.additionalParam: {
                                           PayUAdditionalParamKeys.udf1:
-                                              hashParameter.udf1 ?? "",
+                                              (hashParameter.udf1 ?? "")
+                                                  .toString(),
                                           PayUAdditionalParamKeys.udf2:
-                                              hashParameter.udf2 ?? "",
+                                              (hashParameter.udf2 ?? "")
+                                                  .toString(),
                                           PayUAdditionalParamKeys.udf3:
-                                              hashParameter.udf3 ?? "",
+                                              (hashParameter.udf3 ?? "")
+                                                  .toString(),
+                                          PayUAdditionalParamKeys.udf4: "",
+                                          PayUAdditionalParamKeys.udf5: "",
                                         },
                                       },
                                       payUCheckoutProConfig: {
+                                        PayUCheckoutProConfigKeys.merchantName:
+                                            "Apni Factory",
                                         "showExitConfirmationOnPaymentScreen":
                                             true,
                                       },
@@ -352,10 +494,22 @@ class _CheckOutScreenState extends State<CheckOutScreen>
   @override
   onError(Map? response) {
     ApiClient.safeLog('CheckOutScreen', 'PayU Error: $response');
+    final payload = _extractPayuResponseMap(response, 'failed');
+    if ((payload['txnid']?.toString() ?? '').isNotEmpty) {
+      CreatorApiServices.recordPayuCallback(success: false, payload: payload);
+    }
+    final String detail = response?['errorMsg']?.toString().trim() ??
+        response?['errorMessage']?.toString().trim() ??
+        response?['message']?.toString().trim() ??
+        '';
+    final String code = response?['errorCode']?.toString().trim() ?? '';
+    final String message = detail.isNotEmpty
+        ? (code.isNotEmpty ? 'PayU ($code): $detail' : 'PayU: $detail')
+        : 'Payment gateway error. Please retry.';
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Payment gateway error. Please retry.'),
+        SnackBar(
+          content: Text(message),
           backgroundColor: Colors.red,
         ),
       );
@@ -364,7 +518,11 @@ class _CheckOutScreenState extends State<CheckOutScreen>
 
   @override
   onPaymentCancel(Map? response) {
-    ApiClient.safeLog('CheckOutScreen', 'Payment cancelled by user');
+    ApiClient.safeLog('CheckOutScreen', 'Payment cancelled by user: $response');
+    final payload = _extractPayuResponseMap(response, 'cancelled');
+    if ((payload['txnid']?.toString() ?? '').isNotEmpty) {
+      CreatorApiServices.recordPayuCallback(success: false, payload: payload);
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -372,7 +530,7 @@ class _CheckOutScreenState extends State<CheckOutScreen>
         context,
         MaterialPageRoute(
           builder: (_) => const PaymentFailureScreen(
-            error: "Payment cancelled by user",
+            error: "Payment cancelled by user. Your cart items are still saved.",
           ),
         ),
         (route) => false,
@@ -443,7 +601,9 @@ class _CheckOutScreenState extends State<CheckOutScreen>
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
-          builder: (_) => const PaymentSuccessfulScreen(),
+          builder: (_) => PaymentSuccessfulScreen(
+            orderNo: payload['txnid']?.toString(),
+          ),
         ),
         (route) => false,
       );

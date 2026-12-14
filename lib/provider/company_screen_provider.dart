@@ -73,7 +73,7 @@ class CompanyScreenProvider extends ChangeNotifier {
         } else {
           loadingSearch = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "No matching companies found. Please try a different search.");
           notifyListeners();
         }
       } else {

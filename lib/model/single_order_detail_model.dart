@@ -53,6 +53,11 @@ class Data {
   num? grandtotal;
   String? createdAt;
   String? updatedAt;
+  String? paymentStatus;
+  String? paidAt;
+  String? freightTerms;
+  CompanyInfo? company;
+  CustomerInfo? customer;
   List<Orderdetail>? orderdetail;
   Transection? transection;
   Track? track;
@@ -74,6 +79,11 @@ class Data {
       this.grandtotal,
       this.createdAt,
       this.updatedAt,
+      this.paymentStatus,
+      this.paidAt,
+      this.freightTerms,
+      this.company,
+      this.customer,
       this.orderdetail,
       this.transection,
       this.track,
@@ -85,16 +95,25 @@ class Data {
     orderno = json['orderno']?.toString();
     customerId = _parseInt(json['customer_id']);
     userId = _parseInt(json['user_id']);
-    address = json['address'];
+    address = json['address']?.toString();
     sellercouponamount = _parseNum(json['sellercouponamount']);
     admincouponamount = _parseNum(json['admincouponamount']);
-    admincoupondetail = json['admincoupondetail'];
+    admincoupondetail = json['admincoupondetail']?.toString();
     netamount = _parseNum(json['netamount']);
-    taxdetail = json['taxdetail'];
+    taxdetail = json['taxdetail']?.toString();
     taxamount = _parseNum(json['taxamount']);
     grandtotal = _parseNum(json['grandtotal']);
-    createdAt = json['created_at'];
-    updatedAt = json['updated_at'];
+    createdAt = json['created_at']?.toString();
+    updatedAt = json['updated_at']?.toString();
+    paymentStatus = json['payment_status']?.toString();
+    paidAt = json['paid_at']?.toString();
+    freightTerms = json['freight_terms']?.toString();
+    company = json['company'] is Map<String, dynamic>
+        ? CompanyInfo.fromJson(json['company'])
+        : null;
+    customer = json['customer'] is Map<String, dynamic>
+        ? CustomerInfo.fromJson(json['customer'])
+        : null;
     if (json['orderdetail'] != null) {
       orderdetail = <Orderdetail>[];
       json['orderdetail'].forEach((v) {
@@ -152,6 +171,8 @@ class Data {
 }
 
 class Orderdetail {
+  int? id;
+  int? productId;
   String? productname;
   String? productimage;
   String? hsn;
@@ -160,7 +181,9 @@ class Orderdetail {
   String? coupondetail;
 
   Orderdetail(
-      {this.productname,
+      {this.id,
+      this.productId,
+      this.productname,
       this.productimage,
       this.hsn,
       this.brdcmpcat,
@@ -168,6 +191,8 @@ class Orderdetail {
       this.coupondetail});
 
   Orderdetail.fromJson(Map<String, dynamic> json) {
+    id = _parseInt(json['id']);
+    productId = _parseInt(json['product_id']);
     productname = json['productname'];
     productimage = json['productimage'];
     hsn = json['hsn'];
@@ -196,6 +221,7 @@ class Orderdetail {
 }
 
 class Attribute {
+  int? productAttributesId;
   String? boxpacking;
   String? color;
   int? qty;
@@ -222,15 +248,32 @@ class Attribute {
       this.taxamount});
 
   Attribute.fromJson(Map<String, dynamic> json) {
-    boxpacking = json['boxpacking'];
-    color = json['color'];
-    qty = _parseInt(json['qty']);
-    boxpcs = _parseInt(json['boxpcs']);
-    prprice = _parseNum(json['prprice']);
+    productAttributesId = _parseInt(json['product_attributes_id']);
+    final String rawPack =
+        (json['boxpacking'] ?? json['pack_size'] ?? json['size'] ?? '').toString().trim();
+    boxpacking = rawPack.isNotEmpty && rawPack.toLowerCase() != 'null' ? rawPack : 'Standard Pack';
+    final String rawColor = (json['color'] ?? json['shade'] ?? '').toString().trim();
+    color = rawColor.isNotEmpty && rawColor.toLowerCase() != 'null' ? rawColor : 'Standard';
+    qty = _parseInt(json['qty'] ?? json['quantity']) ?? 1;
+    final int? parsedPcs = _parseInt(json['boxpcs'] ?? json['pcs']);
+    boxpcs = (parsedPcs != null && parsedPcs > 0) ? parsedPcs : null;
+    prprice = _parseNum(json['prprice'] ?? json['price']);
     coupon = _parseNum(json['coupon']);
     amntaftrcoupn = _parseNum(json['amntaftrcoupn']);
-    unitprice = _parseNum(json['unitprice']);
-    totalprice = _parseNum(json['totalprice']);
+    unitprice = _parseNum(json['unitprice'] ?? json['unit_price'] ?? json['prprice'] ?? json['price']);
+    totalprice = _parseNum(
+      json['totalprice'] ??
+          json['total_price'] ??
+          json['amntaftrcoupn'] ??
+          json['amount'] ??
+          json['total'],
+    );
+    if ((totalprice == null || totalprice == 0) && (unitprice ?? 0) > 0) {
+      totalprice = (unitprice ?? 0) * (qty ?? 1);
+    }
+    if ((unitprice == null || unitprice == 0) && (totalprice ?? 0) > 0 && (qty ?? 0) > 0) {
+      unitprice = (totalprice ?? 0) / (qty ?? 1);
+    }
     tax = _parseInt(json['tax']?.toString().replaceAll('%', ''));
     taxamount = _parseNum(json['taxamount']);
   }
@@ -256,13 +299,32 @@ class Transection {
   String? txnid;
   String? status;
   String? txndetail;
+  String? txnmethod;
+  String? gatewayName;
+  String? gatewayPaymentId;
+  String? verificationStatus;
+  String? createdAt;
 
-  Transection({this.txnid, this.status, this.txndetail});
+  Transection({
+    this.txnid,
+    this.status,
+    this.txndetail,
+    this.txnmethod,
+    this.gatewayName,
+    this.gatewayPaymentId,
+    this.verificationStatus,
+    this.createdAt,
+  });
 
   Transection.fromJson(Map<String, dynamic> json) {
-    txnid = json['txnid'];
-    status = json['status'];
-    txndetail = json['txndetail'];
+    txnid = json['txnid']?.toString();
+    status = json['status']?.toString();
+    txndetail = json['txndetail']?.toString();
+    txnmethod = json['txnmethod']?.toString();
+    gatewayName = json['gateway_name']?.toString();
+    gatewayPaymentId = json['gateway_payment_id']?.toString();
+    verificationStatus = json['verification_status']?.toString();
+    createdAt = json['created_at']?.toString();
   }
 
   Map<String, dynamic> toJson() {
@@ -270,7 +332,75 @@ class Transection {
     data['txnid'] = this.txnid;
     data['status'] = this.status;
     data['txndetail'] = this.txndetail;
+    data['txnmethod'] = this.txnmethod;
+    data['gateway_name'] = this.gatewayName;
+    data['gateway_payment_id'] = this.gatewayPaymentId;
+    data['verification_status'] = this.verificationStatus;
+    data['created_at'] = this.createdAt;
     return data;
+  }
+}
+
+class CompanyInfo {
+  int? id;
+  String? name;
+  String? mobile;
+  String? email;
+  String? city;
+  String? state;
+  String? gstno;
+  String? pincode;
+
+  CompanyInfo({
+    this.id,
+    this.name,
+    this.mobile,
+    this.email,
+    this.city,
+    this.state,
+    this.gstno,
+    this.pincode,
+  });
+
+  CompanyInfo.fromJson(Map<String, dynamic> json) {
+    id = _parseInt(json['id']);
+    name = json['name']?.toString();
+    mobile = json['mobile']?.toString();
+    email = json['email']?.toString();
+    city = json['city']?.toString();
+    state = json['state']?.toString();
+    gstno = json['gstno']?.toString();
+    pincode = json['pincode']?.toString();
+  }
+}
+
+class CustomerInfo {
+  int? id;
+  String? name;
+  String? email;
+  String? mobile;
+  String? whatsappno;
+  String? gstorpan;
+  String? location;
+
+  CustomerInfo({
+    this.id,
+    this.name,
+    this.email,
+    this.mobile,
+    this.whatsappno,
+    this.gstorpan,
+    this.location,
+  });
+
+  CustomerInfo.fromJson(Map<String, dynamic> json) {
+    id = _parseInt(json['id']);
+    name = json['name']?.toString();
+    email = json['email']?.toString();
+    mobile = json['mobile']?.toString();
+    whatsappno = json['whatsappno']?.toString();
+    gstorpan = json['gstorpan']?.toString();
+    location = json['location']?.toString();
   }
 }
 

@@ -116,6 +116,48 @@ class CreatorApiServices {
         return null;
       }
     } on DioException catch (error) {
+      final errPayload = _decodeBody(error.response?.data);
+      if (errPayload is Map<String, dynamic>) {
+        return LoginModel.fromJson(errPayload);
+      }
+      return await HandleDio.handleDioError(error: error, context: context);
+    }
+  }
+
+  static Future<LoginModel?> loginWithOtpDetails(
+    BuildContext context, {
+    required String emailMobile,
+    required String otp,
+    required String deviceId,
+  }) async {
+    final Dio dio = ApiClient.instance.dio;
+    final FormData formData = FormData.fromMap({
+      'emailmobile': emailMobile.trim(),
+      'otp': otp.trim(),
+      'deviceid': deviceId,
+    });
+    try {
+      final Response response =
+          await dio.post(ApiEndPoint.loginWithOtpApi, data: formData);
+      _log('login-with-otp response is ${response.data}');
+      final dynamic payload = _decodeBody(response.data);
+      if (response.statusCode == 200 && payload is Map<String, dynamic>) {
+        final String? token = payload['token']?.toString() ??
+            payload['access_token']?.toString() ??
+            (payload['data'] is Map
+                ? payload['data']['token']?.toString()
+                : null);
+        if (token != null && token.isNotEmpty) {
+          await SharedPref.setAuthToken(token);
+        }
+        return LoginModel.fromJson(payload);
+      }
+      return null;
+    } on DioException catch (error) {
+      final errPayload = _decodeBody(error.response?.data);
+      if (errPayload is Map<String, dynamic>) {
+        return LoginModel.fromJson(errPayload);
+      }
       return await HandleDio.handleDioError(error: error, context: context);
     }
   }
@@ -211,11 +253,17 @@ class CreatorApiServices {
   }
 
   static Future<GetOtpModel?> getOtpDetails(BuildContext context,
-      {required String email, required String sendon}) async {
+      {required String email, required String sendon, String? purpose}) async {
     final Dio dio = ApiClient.instance.dio;
 
-    FormData formData =
-        FormData.fromMap({"emailmobile": email, "sendon": sendon});
+    final map = <String, dynamic>{
+      "emailmobile": email,
+      "sendon": sendon,
+    };
+    if (purpose != null && purpose.isNotEmpty) {
+      map["purpose"] = purpose;
+    }
+    FormData formData = FormData.fromMap(map);
     try {
       Response response = await dio.post(ApiEndPoint.getOtpApi, data: formData);
 
@@ -223,7 +271,7 @@ class CreatorApiServices {
 
       var data = _decodeBody(response.data);
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 && data is Map<String, dynamic>) {
         GetOtpModel getOtpModel = GetOtpModel.fromJson(data);
         _log(getOtpModel.toString());
         return getOtpModel;
@@ -231,6 +279,10 @@ class CreatorApiServices {
         return null;
       }
     } on DioException catch (error) {
+      final errPayload = _decodeBody(error.response?.data);
+      if (errPayload is Map<String, dynamic>) {
+        return GetOtpModel.fromJson(errPayload);
+      }
       return await HandleDio.handleDioError(error: error, context: context);
     }
   }
@@ -239,8 +291,10 @@ class CreatorApiServices {
       {required String email, required String otp}) async {
     final Dio dio = ApiClient.instance.dio;
 
-    FormData formData =
-        FormData.fromMap({"emailmobile": email, "otp": int.parse(otp)});
+    FormData formData = FormData.fromMap({
+      "emailmobile": email,
+      "otp": int.tryParse(otp.trim()) ?? otp.trim(),
+    });
     try {
       Response response =
           await dio.post(ApiEndPoint.verifyOtpApi, data: formData);
@@ -249,7 +303,7 @@ class CreatorApiServices {
 
       var data = _decodeBody(response.data);
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 && data is Map<String, dynamic>) {
         VerifyOtpModel verifyOtpModel = VerifyOtpModel.fromJson(data);
         _log(verifyOtpModel.toString());
         return verifyOtpModel;
@@ -257,6 +311,10 @@ class CreatorApiServices {
         return null;
       }
     } on DioException catch (error) {
+      final errPayload = _decodeBody(error.response?.data);
+      if (errPayload is Map<String, dynamic>) {
+        return VerifyOtpModel.fromJson(errPayload);
+      }
       return await HandleDio.handleDioError(error: error, context: context);
     }
   }
@@ -449,37 +507,27 @@ class CreatorApiServices {
     required String name,
     required String email,
     required String mobile,
-    // String? location,
+    String? location,
     required String whatsappNo,
     required String gstorpan,
     File? image,
   }) async {
     final Dio dio = ApiClient.instance.dio;
     String userLoginId = await SharedPref.getUserLoginId();
-    String imageFileName = image?.path.split('/').last ?? "";
-    FormData formData;
+    String imageFileName = image != null ? image.path.split(Platform.pathSeparator).last.split('/').last : "";
+    final String cleanLocation = (location ?? '').trim().isNotEmpty ? location!.trim() : "Na";
+    final Map<String, dynamic> fields = {
+      "email": email,
+      "name": name,
+      "mobile": mobile,
+      "location": cleanLocation,
+      "whatsappno": whatsappNo,
+      "gstorpan": gstorpan,
+    };
     if (image != null) {
-      formData = FormData.fromMap({
-        "email": email,
-        "name": name,
-        "mobile": mobile,
-        "location": "Na",
-        "image":
-            await MultipartFile.fromFile(image.path, filename: imageFileName),
-        "whatsappno": whatsappNo,
-        "gstorpan": gstorpan
-      });
-    } else {
-      formData = FormData.fromMap({
-        "email": email,
-        "name": name,
-        "mobile": mobile,
-        "location": "Na",
-        "image": null,
-        "whatsappno": whatsappNo,
-        "gstorpan": gstorpan
-      });
+      fields["image"] = await MultipartFile.fromFile(image.path, filename: imageFileName);
     }
+    FormData formData = FormData.fromMap(fields);
 
     try {
       Response response = await dio.post(
@@ -1916,6 +1964,131 @@ _log("message");
         'statusCode': response.statusCode,
         'message': (body is Map ? body['message']?.toString() : null) ??
             'Could not submit dispute claim.',
+      };
+    } on DioException catch (error) {
+      final apiError = ApiClient.mapError(error);
+      return {
+        'ok': false,
+        'statusCode': apiError.statusCode,
+        'message': apiError.message,
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> verifyMobileDetails({
+    required String customerId,
+    required String mobile,
+    required String otp,
+    String field = 'mobile',
+  }) async {
+    try {
+      final response = await ApiClient.instance.dio.post(
+        ApiEndPoint.verifyMobileApi,
+        data: {
+          'customer_id': customerId,
+          'mobile': mobile.trim(),
+          'otp': otp.trim(),
+          'field': field,
+        },
+      );
+      final dynamic body = _decodeBody(response.data);
+      if (body is Map<String, dynamic>) {
+        return {
+          'ok': body['status'] == true,
+          'statusCode': response.statusCode,
+          'message': body['msg']?.toString() ?? 'Processed',
+          'data': body['data'],
+        };
+      }
+      return {
+        'ok': false,
+        'statusCode': response.statusCode,
+        'message': 'Invalid response from server.',
+      };
+    } on DioException catch (error) {
+      final apiError = ApiClient.mapError(error);
+      return {
+        'ok': false,
+        'statusCode': apiError.statusCode,
+        'message': apiError.message,
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> fetchWhatsappTemplates() async {
+    try {
+      final response =
+          await ApiClient.instance.dio.get(ApiEndPoint.whatsappTemplatesApi);
+      final dynamic body = _decodeBody(response.data);
+      if (body is Map<String, dynamic> && body['status'] == true) {
+        return {
+          'ok': true,
+          'statusCode': response.statusCode,
+          'data': body['data'] ?? [],
+        };
+      }
+      return {
+        'ok': false,
+        'statusCode': response.statusCode,
+        'message': (body is Map ? body['msg']?.toString() : null) ??
+            'Could not load WhatsApp templates.',
+      };
+    } on DioException catch (error) {
+      final apiError = ApiClient.mapError(error);
+      return {
+        'ok': false,
+        'statusCode': apiError.statusCode,
+        'message': apiError.message,
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> sendWhatsappTemplate({
+    required String actionon,
+    String? mobile,
+    String? customerId,
+    String? orderNo,
+    String? status,
+    String? note,
+    List<String>? params,
+    String? templateName,
+    String? language,
+  }) async {
+    try {
+      final response = await ApiClient.instance.dio.post(
+        ApiEndPoint.sendWhatsappTemplateApi,
+        data: {
+          'actionon': actionon,
+          if (mobile != null && mobile.trim().isNotEmpty)
+            'mobile': mobile.trim(),
+          if (customerId != null && customerId.trim().isNotEmpty)
+            'customer_id': customerId.trim(),
+          if (orderNo != null && orderNo.trim().isNotEmpty)
+            'order_no': orderNo.trim(),
+          if (status != null && status.trim().isNotEmpty)
+            'status': status.trim(),
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          if (params != null && params.isNotEmpty) 'params': params,
+          if (templateName != null && templateName.trim().isNotEmpty)
+            'template_name': templateName.trim(),
+          if (language != null && language.trim().isNotEmpty)
+            'language': language.trim(),
+        },
+      );
+      final dynamic body = _decodeBody(response.data);
+      if (body is Map<String, dynamic>) {
+        return {
+          'ok': body['status'] == true,
+          'statusCode': response.statusCode,
+          'message': body['msg']?.toString() ??
+              'WhatsApp template request completed.',
+          'data': body['data'],
+        };
+      }
+      return {
+        'ok': false,
+        'statusCode': response.statusCode,
+        'message': 'Invalid response from server.',
       };
     } on DioException catch (error) {
       final apiError = ApiClient.mapError(error);

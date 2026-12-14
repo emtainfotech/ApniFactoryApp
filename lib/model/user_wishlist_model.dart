@@ -94,7 +94,9 @@ class Attribute {
   int? id;
   String? productId;
   String? color;
+  String? colorName;
   String? quantity;
+  String? packSize;
   num? oldprice;
   num? price;
   String? createdAt;
@@ -104,21 +106,25 @@ class Attribute {
       {this.id,
       this.productId,
       this.color,
+      this.colorName,
       this.quantity,
+      this.packSize,
       this.oldprice,
       this.price,
       this.createdAt,
       this.updatedAt});
 
   Attribute.fromJson(Map<String, dynamic> json) {
-    id = json['id'];
-    productId = json['product_id'];
-    color = json['color'];
-    quantity = json['quantity'];
+    id = int.tryParse('${json['id'] ?? ''}');
+    productId = json['product_id']?.toString();
+    color = json['color']?.toString();
+    colorName = json['color_name']?.toString();
+    quantity = json['quantity']?.toString();
+    packSize = json['pack_size']?.toString();
     oldprice = json['oldprice'] != null ? num.tryParse(json['oldprice'].toString()) : null;
     price = json['price'] != null ? num.tryParse(json['price'].toString()) : null;
-    createdAt = json['created_at'];
-    updatedAt = json['updated_at'];
+    createdAt = json['created_at']?.toString();
+    updatedAt = json['updated_at']?.toString();
   }
 
   Map<String, dynamic> toJson() {
@@ -126,7 +132,9 @@ class Attribute {
     data['id'] = this.id;
     data['product_id'] = this.productId;
     data['color'] = this.color;
+    data['color_name'] = this.colorName;
     data['quantity'] = this.quantity;
+    data['pack_size'] = this.packSize;
     data['oldprice'] = this.oldprice;
     data['price'] = this.price;
     data['created_at'] = this.createdAt;

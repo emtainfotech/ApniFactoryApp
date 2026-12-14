@@ -31,13 +31,24 @@ class ProductCartStepperButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (productId <= 0) return const SizedBox.shrink();
 
+    final int? targetAttrId = int.tryParse(attributeId ?? '');
+    final bool hasTargetAttr = targetAttrId != null && targetAttrId > 0;
+
     return Consumer<CartScreenProvider>(
       builder: (context, cartProv, _) {
-        final int qty = cartProv.getProductCartQty(productId);
-        final int? cartAttrId = cartProv.getProductFirstCartAttributeId(productId);
+        final int qty = hasTargetAttr
+            ? cartProv.getProductAttributeCartQty(productId, attributeId: targetAttrId)
+            : cartProv.getProductCartQty(productId);
+        final int? cartAttrId = cartProv.getProductFirstCartAttributeId(
+          productId,
+          attributeId: hasTargetAttr ? targetAttrId : null,
+        );
         final bool isUpdating = cartAttrId != null &&
             cartProv.updatingAttributeIds.contains(cartAttrId.toString());
-        final bool isAdding = cartProv.isProductAdding(productId);
+        final bool isAdding = cartProv.isProductAdding(
+          productId,
+          attributeId: hasTargetAttr ? targetAttrId.toString() : null,
+        );
 
         if (qty <= 0) {
           if (isAdding) {

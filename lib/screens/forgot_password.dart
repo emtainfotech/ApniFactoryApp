@@ -14,6 +14,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   late ForgotPasswordProvider _provider;
+  bool _useMobileOtp = true;
 
   @override
   void didChangeDependencies() {
@@ -140,8 +141,112 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: provider.isOtpReceived
+                                    ? null
+                                    : () => setState(() {
+                                          _useMobileOtp = true;
+                                          provider.emailController.clear();
+                                        }),
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: _useMobileOtp
+                                        ? const Color(0xFFDCFCE7)
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: _useMobileOtp
+                                          ? const Color(0xFF16A34A)
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.chat_rounded,
+                                        size: 15,
+                                        color: _useMobileOtp
+                                            ? const Color(0xFF15803D)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        "WhatsApp Mobile",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _useMobileOtp
+                                              ? const Color(0xFF15803D)
+                                              : const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: InkWell(
+                                onTap: provider.isOtpReceived
+                                    ? null
+                                    : () => setState(() {
+                                          _useMobileOtp = false;
+                                          provider.emailController.clear();
+                                        }),
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: !_useMobileOtp
+                                        ? const Color(0xFFEFF6FF)
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: !_useMobileOtp
+                                          ? const Color(0xFF2563EB)
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.alternate_email_rounded,
+                                        size: 15,
+                                        color: !_useMobileOtp
+                                            ? const Color(0xFF1D4ED8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        "Registered Email",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: !_useMobileOtp
+                                              ? const Color(0xFF1D4ED8)
+                                              : const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
                         Text(
-                          "Registered Email / Mobile",
+                          _useMobileOtp
+                              ? "Registered WhatsApp / Mobile Number"
+                              : "Registered Email Address",
                           style: GoogleFonts.poppins(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -157,7 +262,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           ),
                           child: TextFormField(
                             controller: provider.emailController,
-                            keyboardType: TextInputType.emailAddress,
+                            keyboardType: _useMobileOtp
+                                ? TextInputType.phone
+                                : TextInputType.emailAddress,
+                            maxLength: _useMobileOtp ? 10 : null,
+                            inputFormatters: _useMobileOtp
+                                ? [FilteringTextInputFormatter.digitsOnly]
+                                : null,
                             enabled: !provider.isOtpReceived,
                             style: GoogleFonts.poppins(
                               fontSize: 13.5,
@@ -165,14 +276,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                               color: const Color(0xFF0F172A),
                             ),
                             decoration: InputDecoration(
-                              hintText: "Enter your registered email",
+                              counterText: "",
+                              hintText: _useMobileOtp
+                                  ? "Enter 10-digit WhatsApp mobile"
+                                  : "Enter your registered email",
                               hintStyle: GoogleFonts.poppins(
                                 fontSize: 13,
                                 color: const Color(0xFF94A3B8),
                               ),
-                              prefixIcon: const Icon(
-                                Icons.alternate_email_rounded,
-                                color: Color(0xFF64748B),
+                              prefixIcon: Icon(
+                                _useMobileOtp
+                                    ? Icons.phone_android_rounded
+                                    : Icons.alternate_email_rounded,
+                                color: _useMobileOtp
+                                    ? const Color(0xFF16A34A)
+                                    : const Color(0xFF64748B),
                                 size: 19,
                               ),
                               border: InputBorder.none,

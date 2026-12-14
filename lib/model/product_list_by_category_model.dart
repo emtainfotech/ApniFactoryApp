@@ -1,3 +1,6 @@
+import 'package:apni_factory/model/product_category_list_model.dart'
+    show ProductSizeVariant;
+
 class ProductListByCategoryScreenModel {
   bool? status;
   int? code; 
@@ -90,6 +93,8 @@ class Product {
   String? hexcodeImage;
   String? colorid;
   int? attributeId;
+  String? packSize;
+  List<ProductSizeVariant> attributes = [];
 
   Product(
       {this.name,
@@ -102,20 +107,30 @@ class Product {
       this.hexcode,
       this.hexcodeImage,
       this.colorid,
-      this.attributeId});
+      this.attributeId,
+      this.packSize,
+      List<ProductSizeVariant>? attributes})
+      : attributes = attributes ?? [];
 
   Product.fromJson(Map<String, dynamic> json) {
     name = json['name'];
     image = json['image'];
-    price = json['price'];
+    price = num.tryParse('${json['price'] ?? ''}');
     cid = json['cid'];
     categoryname = json['categoryname'];
     pid = int.tryParse('${json['pid'] ?? json['id'] ?? json['product_id'] ?? ''}');
     color = json['color'];
     hexcode = json['hexcode'];
     hexcodeImage = json['hexcode_image'];
-    colorid = json['colorid'];
+    colorid = json['colorid']?.toString();
     attributeId = int.tryParse('${json['attribute_id'] ?? json['attributeid'] ?? ''}');
+    packSize = json['pack_size']?.toString();
+    if (json['attributes'] is List) {
+      attributes = (json['attributes'] as List)
+          .whereType<Map>()
+          .map((e) => ProductSizeVariant.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
   }
 
   Map<String, dynamic> toJson() {
@@ -131,6 +146,8 @@ class Product {
     data['hexcode_image'] = this.hexcodeImage;
     data['colorid'] = this.colorid;
     data['attribute_id'] = this.attributeId;
+    data['pack_size'] = this.packSize;
+    data['attributes'] = this.attributes.map((v) => v.toJson()).toList();
     return data;
   }
 }

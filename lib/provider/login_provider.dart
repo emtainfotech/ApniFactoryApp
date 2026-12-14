@@ -3,6 +3,7 @@ import 'dart:developer';
 
 import 'package:apni_factory/api_services/creator_api_services.dart';
 import 'package:apni_factory/api_services/notification_services.dart';
+import 'package:apni_factory/model/get_otp_model.dart';
 import 'package:apni_factory/model/login_model.dart';
 import 'package:apni_factory/screens/all_screen.dart';
 
@@ -17,8 +18,15 @@ import 'package:flutter/material.dart';
 class LoginProvider extends ChangeNotifier {
   TextEditingController emailController = TextEditingController();
   TextEditingController passwordController = TextEditingController();
+  TextEditingController mobileOtpController = TextEditingController();
+  TextEditingController otpController = TextEditingController();
   bool loadingLogin = false;
+  bool loadingOtp = false;
   bool isPasswordVisible = true;
+  bool isOtpLoginMode = false;
+  bool otpSent = false;
+  int otpResendSeconds = 0;
+  Timer? _otpTimer;
   StreamSubscription<User?>? _authSubscription;
 
   FirebaseAuth? get auth =>
@@ -27,6 +35,47 @@ class LoginProvider extends ChangeNotifier {
   void passwordVisibility() {
     isPasswordVisible = !isPasswordVisible;
     notifyListeners();
+  }
+
+  void toggleLoginMode(bool useOtp) {
+    isOtpLoginMode = useOtp;
+    notifyListeners();
+  }
+
+  void onMobileNumberChanged(String _) {
+    if (otpSent) {
+      otpSent = false;
+      otpController.clear();
+      notifyListeners();
+    }
+  }
+
+  String _normalizeIndianMobile(String raw) {
+    String digits = raw.replaceAll(RegExp(r'\D'), '').trim();
+    if (digits.length == 12 && digits.startsWith('91')) {
+      digits = digits.substring(2);
+    } else if (digits.length == 11 && digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    return digits;
+  }
+
+  void _startOtpCountdown() {
+    _otpTimer?.cancel();
+    otpResendSeconds = 30;
+    _otpTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!hasListeners) {
+        t.cancel();
+        return;
+      }
+      if (otpResendSeconds <= 1) {
+        otpResendSeconds = 0;
+        t.cancel();
+      } else {
+        otpResendSeconds--;
+      }
+      notifyListeners();
+    });
   }
 
   void authChange() {
@@ -89,8 +138,11 @@ class LoginProvider extends ChangeNotifier {
           notifyListeners();
         } else {
           loadingLogin = false;
-          Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+          if (context.mounted) {
+            Utils.commonSnackBar(context,
+                height: height,
+                message: "Unable to sign in with Google right now. Please try again.");
+          }
           notifyListeners();
         }
       }
@@ -107,6 +159,135 @@ class LoginProvider extends ChangeNotifier {
     if (fcm == null) return '';
     String? token = await fcm.getToken();
     return token ?? '';
+  }
+
+  Future<void> _completeLoginSession(
+      BuildContext context, LoginModel loginModel) async {
+    final bool userName =
+        await SharedPref.setUserName(loginModel.data!.name.toString());
+    final bool userEmailId =
+        await SharedPref.setUserEmailId(loginModel.data!.email.toString());
+    final bool userLoginId =
+        await SharedPref.setUserLoginId(loginModel.data!.id.toString());
+    final String mob = loginModel.data!.mobile?.toString() ?? '';
+    if (mob.isNotEmpty) {
+      await SharedPref.setUserMobile(mob);
+    }
+    await SharedPref.setIsLoggedIn(true);
+    emailController.clear();
+    passwordController.clear();
+    mobileOtpController.clear();
+    otpController.clear();
+    otpSent = false;
+    loadingLogin = false;
+
+    if (userLoginId && userName && userEmailId && context.mounted) {
+      Navigator.pushAndRemoveUntil(context, MaterialPageRoute(
+        builder: (context) {
+          return AllScreen();
+        },
+      ), (route) => false);
+    }
+  }
+
+  Future<void> sendLoginOtp(
+    double height, {
+    required BuildContext context,
+  }) async {
+    final String mobile = _normalizeIndianMobile(mobileOtpController.text);
+    if (mobile.length != 10) {
+      Utils.commonSnackBar(context,
+          height: height,
+          message: 'Please enter a valid 10-digit WhatsApp mobile number.');
+      return;
+    }
+
+    loadingOtp = true;
+    notifyListeners();
+    try {
+      final GetOtpModel? res = await CreatorApiServices.getOtpDetails(
+        context,
+        email: mobile,
+        sendon: 'mobile',
+        purpose: 'login',
+      );
+      if (res != null && res.code == 100 && res.status == true) {
+        otpSent = true;
+        otpController.clear();
+        _startOtpCountdown();
+        if (context.mounted) {
+          Utils.commonSnackBar(context,
+              height: height,
+              message: res.msg?.isNotEmpty == true
+                  ? res.msg!
+                  : 'OTP sent to your WhatsApp (+91 $mobile).');
+        }
+      } else if (context.mounted) {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: res?.msg?.isNotEmpty == true
+                ? res!.msg!
+                : 'Unable to send WhatsApp OTP right now. Please try again.');
+      }
+    } catch (e) {
+      log('sendLoginOtp error: $e');
+      if (context.mounted) {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: 'Unable to send WhatsApp OTP. Please check your connection and try again.');
+      }
+    } finally {
+      loadingOtp = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loginWithOtp(
+    double height, {
+    required BuildContext context,
+  }) async {
+    final String mobile = _normalizeIndianMobile(mobileOtpController.text);
+    final String otp = otpController.text.replaceAll(RegExp(r'\D'), '').trim();
+    if (mobile.length != 10 || otp.length != 4) {
+      Utils.commonSnackBar(context,
+          height: height,
+          message: 'Please enter your 10-digit WhatsApp number and the 4-digit OTP.');
+      return;
+    }
+
+    loadingLogin = true;
+    notifyListeners();
+    try {
+      final String? token = await NotificationServices().getDeviceToken();
+      final LoginModel? loginModel =
+          await CreatorApiServices.loginWithOtpDetails(
+        context,
+        emailMobile: mobile,
+        otp: otp,
+        deviceId: token ?? '',
+      );
+      if (loginModel != null && loginModel.code == 100 && loginModel.data != null) {
+        await _completeLoginSession(context, loginModel);
+      } else {
+        loadingLogin = false;
+        if (context.mounted) {
+          Utils.commonSnackBar(context,
+              height: height,
+              message: loginModel?.msg?.isNotEmpty == true
+                  ? loginModel!.msg!
+                  : 'Invalid or expired OTP. Please check the code and try again.');
+        }
+      }
+    } catch (e) {
+      loadingLogin = false;
+      log('loginWithOtp error: $e');
+      if (context.mounted) {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: 'Unable to verify OTP right now. Please try again.');
+      }
+    }
+    notifyListeners();
   }
 
   Future<void> login(
@@ -126,52 +307,37 @@ class LoginProvider extends ChangeNotifier {
         LoginModel? loginModel = await CreatorApiServices.loginDetails(context,
             email: email, password: password, deviceid: token);
         notifyListeners();
-        if (loginModel != null && loginModel.code == 100) {
-          bool userName =
-              await SharedPref.setUserName(loginModel.data!.name.toString());
-          bool userEmailId = await SharedPref.setUserEmailId(
-              loginModel.data!.email.toString());
-
-          bool userLoginId =
-              await SharedPref.setUserLoginId(loginModel.data!.id.toString());
-          await SharedPref.setIsLoggedIn(true);
-          emailController.clear();
-          passwordController.clear();
-          loadingLogin = false;
-
-          if (userLoginId && userName && userEmailId) {
-            Navigator.pushAndRemoveUntil(context, MaterialPageRoute(
-              builder: (context) {
-                return AllScreen();
-              },
-            ), (route) => false);
-            // Navigator.push(context, MaterialPageRoute(
-            //   builder: (context) {
-            //     return AllScreen();
-            //   },
-            // ));
-          }
+        if (loginModel != null && loginModel.code == 100 && loginModel.data != null) {
+          await _completeLoginSession(context, loginModel);
 
           notifyListeners();
-        } else if (loginModel != null && loginModel.code == 500) {
-          emailController.clear();
-          passwordController.clear();
+        } else if (loginModel != null && loginModel.code != 100) {
           loadingLogin = false;
-          Utils.commonSnackBar(context,
-              height: height, message: loginModel.msg.toString());
+          if (context.mounted) {
+            Utils.commonSnackBar(context,
+                height: height,
+                message: loginModel.msg?.isNotEmpty == true
+                    ? loginModel.msg!
+                    : 'Incorrect email/mobile or password.');
+          }
           notifyListeners();
         } else {
           loadingLogin = false;
-          Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+          if (context.mounted) {
+            Utils.commonSnackBar(context,
+                height: height,
+                message: "Unable to sign in right now. Please try again.");
+          }
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter all details");
+            height: height,
+            message: "Please enter your email or mobile number and password.");
         notifyListeners();
       }
     } catch (e) {
+      loadingLogin = false;
       log("login error: ${e.toString()}");
     }
     notifyListeners();
@@ -179,9 +345,12 @@ class LoginProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _otpTimer?.cancel();
     _authSubscription?.cancel();
     emailController.dispose();
     passwordController.dispose();
+    mobileOtpController.dispose();
+    otpController.dispose();
     super.dispose();
   }
 }

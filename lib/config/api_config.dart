@@ -22,7 +22,7 @@ class ApiConfig {
         return 'https://panel.apnifactory.co.in/api/';
       case 'prod':
       default:
-        return 'https://cyan-eagle-893359.hostingersite.com/api/';
+        return 'https://portal.apnifactory.co.in/api/';
     }
   }
 
@@ -38,16 +38,16 @@ class ApiConfig {
   static const String _overridePayuEnv =
       String.fromEnvironment('PAYU_ENV', defaultValue: '');
 
-  /// Fallback PayU environment flag ('1' UAT/test, '0' production).
+  /// Fallback PayU environment flag ('0' production/live, '1' UAT/test).
   /// Live CheckOutScreen prefers `orderModel.payuEnvironment` returned by Backend,
-  /// so Backend credentials auto-switch UAT -> Production without rebuilding the APK.
+  /// so Backend credentials automatically drive Production vs UAT.
   static String get payuEnvironment {
     if (_overridePayuEnv.isNotEmpty) {
-      return (_overridePayuEnv == '0' || _overridePayuEnv.toLowerCase() == 'production')
-          ? '0'
-          : '1';
+      return (_overridePayuEnv == '1' || _overridePayuEnv.toLowerCase() == 'uat' || _overridePayuEnv.toLowerCase() == 'sandbox')
+          ? '1'
+          : '0';
     }
-    return '1';
+    return '0';
   }
 }
 

@@ -1,9 +1,11 @@
 import 'dart:developer';
 import 'dart:io';
 import 'package:apni_factory/api_services/creator_api_services.dart';
+import 'package:apni_factory/model/get_otp_model.dart';
 import 'package:apni_factory/model/get_profile_model.dart';
 import 'package:apni_factory/model/gst_verification_model.dart';
 import 'package:apni_factory/model/update_profile_model.dart';
+import 'package:apni_factory/shared_pref.dart';
 import 'package:apni_factory/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,10 +19,37 @@ class YourProfileScreenProvider extends ChangeNotifier {
   TextEditingController locationController = TextEditingController();
   TextEditingController whatsappnoController = TextEditingController();
   TextEditingController gstorpanController = TextEditingController();
+  TextEditingController mobileOtpController = TextEditingController();
+  TextEditingController whatsappOtpController = TextEditingController();
 
-  bool isYourProfileEnable = false;
+  bool isYourProfileEnable = true;
   XFile? image;
   bool isPasswordVisible = true;
+  String verifiedMobile = '';
+  String verifiedWhatsapp = '';
+  bool mobileOtpSent = false;
+  bool whatsappOtpSent = false;
+  bool loadingMobileOtpSend = false;
+  bool loadingMobileOtpVerify = false;
+  bool loadingWhatsappOtpSend = false;
+  bool loadingWhatsappOtpVerify = false;
+
+  String _digits10(String input) {
+    final digits = input.replaceAll(RegExp(r'\D'), '');
+    return digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+  }
+
+  bool get isMobileVerified =>
+      isValidMobile(_digits10(mobileController.text)) &&
+      _digits10(mobileController.text) == _digits10(verifiedMobile);
+
+  bool get isWhatsappVerified =>
+      isValidMobile(_digits10(whatsappnoController.text)) &&
+      _digits10(whatsappnoController.text) == _digits10(verifiedWhatsapp);
+
+  void onNumberEdited() {
+    notifyListeners();
+  }
 
   void pickCameraImage() async {
     final XFile? selectedImages =
@@ -61,9 +90,22 @@ class YourProfileScreenProvider extends ChangeNotifier {
         emailController.text = getProfileModel?.data?.email ?? "";
         nameController.text = getProfileModel?.data?.name ?? "";
         mobileController.text = getProfileModel?.data?.mobile ?? "";
-        locationController.text = getProfileModel?.data?.location ?? "";
+        final rawLoc = (getProfileModel?.data?.location ?? "").trim();
+        locationController.text = (rawLoc.toUpperCase() == 'NA') ? "" : rawLoc;
         whatsappnoController.text = getProfileModel?.data?.whatsappno ?? "";
         gstorpanController.text = getProfileModel?.data?.gstorpan ?? "";
+        verifiedMobile = _digits10(mobileController.text);
+        verifiedWhatsapp = _digits10(whatsappnoController.text);
+        mobileOtpSent = false;
+        whatsappOtpSent = false;
+        await SharedPref.setUserName(nameController.text.trim());
+        await SharedPref.setUserEmailId(emailController.text.trim());
+        await SharedPref.setUserImage((getProfileModel?.data?.image ?? '').trim());
+        if (verifiedWhatsapp.isNotEmpty) {
+          await SharedPref.setUserMobile(verifiedWhatsapp);
+        } else if (verifiedMobile.isNotEmpty) {
+          await SharedPref.setUserMobile(verifiedMobile);
+        }
         loadingGetProfile = false;
 
         notifyListeners();
@@ -109,7 +151,7 @@ class YourProfileScreenProvider extends ChangeNotifier {
     try {
       if (gstorpan == null || gstorpan.isEmpty) {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter Gst Number");
+            height: height, message: "Please enter your 15-character GSTIN or 10-character PAN.");
         return;
       }
 
@@ -119,7 +161,7 @@ class YourProfileScreenProvider extends ChangeNotifier {
           Utils.commonSnackBar(
             context,
             height: height,
-            message: "Enter valid GST or PAN",
+            message: "Please enter a valid GSTIN or PAN number.",
           );
           return;
         }
@@ -142,7 +184,7 @@ class YourProfileScreenProvider extends ChangeNotifier {
             height: height, message: gstVerificationModel.msg.toString());
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Something Went Wrong");
+            height: height, message: "Unable to verify GSTIN/PAN right now. Please try again.");
       }
 
       loadingGstVerification = false;
@@ -154,94 +196,224 @@ class YourProfileScreenProvider extends ChangeNotifier {
 
   bool loadingUpdateProfile = false;
 
+  Future<void> sendPhoneOtp(
+    double height, {
+    required BuildContext context,
+    required String field,
+  }) async {
+    final bool isWa = field == 'whatsappno';
+    final String number =
+        (isWa ? whatsappnoController.text : mobileController.text).trim();
+    if (!isValidMobile(number)) {
+      Utils.commonSnackBar(context,
+          height: height, message: 'Enter valid 10-digit mobile number');
+      return;
+    }
+
+    if (isWa) {
+      loadingWhatsappOtpSend = true;
+    } else {
+      loadingMobileOtpSend = true;
+    }
+    notifyListeners();
+
+    try {
+      final GetOtpModel? res = await CreatorApiServices.getOtpDetails(
+        context,
+        email: number,
+        sendon: 'mobile',
+      );
+      if (res != null && (res.code == 100 || res.status == true)) {
+        if (isWa) {
+          whatsappOtpSent = true;
+          whatsappOtpController.clear();
+        } else {
+          mobileOtpSent = true;
+          mobileOtpController.clear();
+        }
+        Utils.commonSnackBar(context,
+            height: height,
+            message: res.msg?.toString() ?? 'OTP sent on WhatsApp');
+      } else {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: res?.msg?.toString() ?? 'Could not send OTP');
+      }
+    } finally {
+      if (isWa) {
+        loadingWhatsappOtpSend = false;
+      } else {
+        loadingMobileOtpSend = false;
+      }
+      notifyListeners();
+    }
+  }
+
+  Future<void> verifyPhoneOtp(
+    double height, {
+    required BuildContext context,
+    required String field,
+  }) async {
+    final bool isWa = field == 'whatsappno';
+    final String number =
+        (isWa ? whatsappnoController.text : mobileController.text).trim();
+    final String otp =
+        (isWa ? whatsappOtpController.text : mobileOtpController.text).trim();
+    if (!isValidMobile(number) || otp.length < 4) {
+      Utils.commonSnackBar(context,
+          height: height, message: 'Enter valid 10-digit number and 4-digit OTP');
+      return;
+    }
+
+    if (isWa) {
+      loadingWhatsappOtpVerify = true;
+    } else {
+      loadingMobileOtpVerify = true;
+    }
+    notifyListeners();
+
+    try {
+      final String customerId = await SharedPref.getUserLoginId();
+      final res = await CreatorApiServices.verifyMobileDetails(
+        customerId: customerId,
+        mobile: number,
+        otp: otp,
+        field: field,
+      );
+      if (res['ok'] == true) {
+        if (isWa) {
+          verifiedWhatsapp = number;
+          whatsappOtpSent = false;
+          whatsappOtpController.clear();
+          await SharedPref.setUserMobile(number);
+        } else {
+          verifiedMobile = number;
+          mobileOtpSent = false;
+          mobileOtpController.clear();
+          if (whatsappnoController.text.trim().isEmpty) {
+            whatsappnoController.text = number;
+            verifiedWhatsapp = number;
+          }
+          await SharedPref.setUserMobile(number);
+        }
+        Utils.commonSnackBar(context,
+            height: height,
+            message: res['message']?.toString() ?? 'Mobile verified');
+      } else {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: res['message']?.toString() ?? 'OTP verification failed');
+      }
+    } finally {
+      if (isWa) {
+        loadingWhatsappOtpVerify = false;
+      } else {
+        loadingMobileOtpVerify = false;
+      }
+      notifyListeners();
+    }
+  }
+
   Future<void> updateProfile(double height,
       {required BuildContext context,
       String? email,
       String? name,
       String? mobile,
+      String? location,
       String? whatsappNo,
       String? gstorpan}) async {
     try {
-      if (email == null ||
-          email.isEmpty ||
-          name == null ||
-          name.isEmpty ||
-          mobile == null ||
-          mobile.isEmpty ||
-          whatsappNo == null ||
-          whatsappNo.isEmpty) {
+      final cleanEmail = (email ?? '').trim();
+      final cleanName = (name ?? '').trim();
+      final cleanMobile = _digits10(mobile ?? '');
+      final cleanWa = _digits10((whatsappNo ?? '').trim().isNotEmpty ? whatsappNo! : cleanMobile);
+      final cleanLoc = (location ?? '').trim();
+      final cleanGst = (gstorpan ?? '').trim().toUpperCase();
+
+      if (cleanEmail.isEmpty || cleanName.isEmpty || cleanMobile.isEmpty) {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter all details");
+            height: height, message: "Please enter your name, email address, and mobile number.");
         return;
       }
 
-      // ✅ Email validation
-      if (!isValidEmail(email)) {
+      if (!isValidEmail(cleanEmail)) {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter valid email");
+            height: height, message: "Please enter a valid email address.");
         return;
       }
 
-      // ✅ Mobile validation
-      if (!isValidMobile(mobile)) {
+      if (!isValidMobile(cleanMobile)) {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter valid mobile number");
+            height: height, message: "Please enter a valid 10-digit mobile number.");
         return;
       }
 
-      // ✅ WhatsApp validation (same as mobile)
-      if (!isValidMobile(whatsappNo)) {
+      if (verifiedMobile.isNotEmpty && cleanMobile != _digits10(verifiedMobile)) {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter valid WhatsApp number");
-        return;
-      }
-
-      // ✅ GST / PAN validation
-      if (gstorpan != null && gstorpan.isNotEmpty) {
-        if (!(isValidGST(gstorpan) || isValidPAN(gstorpan))) {
-          Utils.commonSnackBar(
-            context,
             height: height,
-            message: "Enter valid GST or PAN",
-          );
-          return;
-        }
+            message: "Please verify your new mobile number via OTP before saving.");
+        return;
+      }
+
+      if (cleanWa.isNotEmpty && !isValidMobile(cleanWa)) {
+        Utils.commonSnackBar(context,
+            height: height, message: "Please enter a valid 10-digit WhatsApp number.");
+        return;
+      }
+
+      if (cleanGst.isNotEmpty && !(isValidGST(cleanGst) || isValidPAN(cleanGst))) {
+        Utils.commonSnackBar(
+          context,
+          height: height,
+          message: "Please enter a valid GSTIN or PAN number.",
+        );
+        return;
       }
 
       loadingUpdateProfile = true;
       notifyListeners();
 
-      UpdateProfileModel? updateProfileModel = image != null
-          ? await CreatorApiServices.updateProfileDetails(context,
-              name: name,
-              email: email,
-              mobile: mobile,
-              image: File(image!.path),
-              gstorpan: gstorpan ?? "",
-              whatsappNo: whatsappNo)
-          : await CreatorApiServices.updateProfileDetails(context,
-              name: name,
-              email: email,
-              mobile: mobile,
-              image: null,
-              gstorpan: gstorpan ?? "",
-              whatsappNo: whatsappNo);
+      UpdateProfileModel? updateProfileModel =
+          await CreatorApiServices.updateProfileDetails(
+        context,
+        name: cleanName,
+        email: cleanEmail,
+        mobile: cleanMobile,
+        location: cleanLoc,
+        image: image != null ? File(image!.path) : null,
+        gstorpan: cleanGst,
+        whatsappNo: cleanWa.isNotEmpty ? cleanWa : cleanMobile,
+      );
 
       if (updateProfileModel != null && updateProfileModel.code == 100) {
-        isYourProfileEnable = false;
-        getProfile(context: context);
+        image = null;
+        await SharedPref.setUserName(cleanName);
+        await SharedPref.setUserEmailId(cleanEmail);
+        await SharedPref.setUserMobile(cleanWa.isNotEmpty ? cleanWa : cleanMobile);
+        await getProfile(context: context);
+        if (context.mounted) {
+          Utils.commonSnackBar(
+            context,
+            height: height,
+            message: "Profile & logo updated successfully!",
+          );
+        }
       } else if (updateProfileModel != null && updateProfileModel.code == 500) {
-        Utils.commonSnackBar(context,
-            height: height, message: updateProfileModel.msg.toString());
+        if (context.mounted) {
+          Utils.commonSnackBar(context,
+              height: height, message: updateProfileModel.msg.toString());
+        }
       } else {
-        Utils.commonSnackBar(context,
-            height: height, message: "Something Went Wrong");
+        if (context.mounted) {
+          Utils.commonSnackBar(context,
+              height: height, message: "Unable to save your profile right now. Please try again.");
+        }
       }
-
-      loadingUpdateProfile = false;
-      notifyListeners();
     } catch (e) {
       log("update profile error: ${e.toString()}");
+    } finally {
+      loadingUpdateProfile = false;
+      notifyListeners();
     }
   }
 
@@ -322,6 +494,8 @@ class YourProfileScreenProvider extends ChangeNotifier {
     locationController.dispose();
     whatsappnoController.dispose();
     gstorpanController.dispose();
+    mobileOtpController.dispose();
+    whatsappOtpController.dispose();
     super.dispose();
   }
 }

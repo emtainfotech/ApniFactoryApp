@@ -1,15 +1,14 @@
+import 'dart:convert';
 import 'package:apni_factory/model/order_histort_model.dart';
 import 'package:apni_factory/provider/order_history_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
+import 'package:apni_factory/res/colors.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
-import 'package:apni_factory/res/widgets/round_button.dart';
 import 'package:apni_factory/screens/track_order_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../res/colors.dart';
-import '../res/textstyle.dart';
-import '../res/widgets/back_button_widget.dart';
-import '../utils.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
@@ -21,516 +20,651 @@ class OrderHistoryScreen extends StatefulWidget {
 class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   @override
   void initState() {
-    WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Provider.of<OrderHistoryProvider>(context, listen: false)
           .orderHistory(context: context);
     });
-    // TODO: implement initState
-    super.initState();
+  }
+
+  Color _statusBg(String raw) {
+    final s = raw.toLowerCase();
+    if (s.contains('deliver') || s.contains('complet')) {
+      return const Color(0xFFDCFCE7);
+    }
+    if (s.contains('reject') || s.contains('cancel') || s.contains('fail')) {
+      return const Color(0xFFFEE2E2);
+    }
+    if (s.contains('dispatch') || s.contains('ship') || s.contains('process')) {
+      return const Color(0xFFFFEDD5);
+    }
+    return const Color(0xFFFEF3C7);
+  }
+
+  Color _statusFg(String raw) {
+    final s = raw.toLowerCase();
+    if (s.contains('deliver') || s.contains('complet')) {
+      return const Color(0xFF15803D);
+    }
+    if (s.contains('reject') || s.contains('cancel') || s.contains('fail')) {
+      return const Color(0xFFB91C1C);
+    }
+    if (s.contains('dispatch') || s.contains('ship') || s.contains('process')) {
+      return const Color(0xFFC2410C);
+    }
+    return const Color(0xFFB45309);
+  }
+
+  IconData _statusIcon(String raw) {
+    final s = raw.toLowerCase();
+    if (s.contains('deliver') || s.contains('complet')) {
+      return Icons.check_circle_rounded;
+    }
+    if (s.contains('reject') || s.contains('cancel') || s.contains('fail')) {
+      return Icons.cancel_rounded;
+    }
+    if (s.contains('dispatch') || s.contains('ship')) {
+      return Icons.local_shipping_rounded;
+    }
+    return Icons.inventory_2_rounded;
+  }
+
+  int _countOrderUnits(Data order) {
+    final details = order.orderdetail ?? [];
+    int units = 0;
+    for (final d in details) {
+      final rawAttr = (d.attribute ?? '').trim();
+      if (rawAttr.isEmpty) {
+        units += 1;
+        continue;
+      }
+      try {
+        final decoded = jsonDecode(rawAttr);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map) {
+              units += int.tryParse('${item['qty'] ?? item['quantity'] ?? 1}') ?? 1;
+            }
+          }
+        } else if (decoded is Map) {
+          units += int.tryParse('${decoded['qty'] ?? decoded['quantity'] ?? 1}') ?? 1;
+        } else {
+          units += 1;
+        }
+      } catch (_) {
+        units += 1;
+      }
+    }
+    return units > 0 ? units : details.length;
+  }
+
+  String _resolveCompanyName(Data order) {
+    if ((order.companyName ?? '').trim().isNotEmpty) {
+      return order.companyName!.trim();
+    }
+    final details = order.orderdetail ?? [];
+    if (details.isNotEmpty) {
+      final b = (details.first.brdcmpcat ?? '').trim();
+      if (b.isNotEmpty) {
+        return b.split('/').first.trim();
+      }
+    }
+    return 'Verified Factory Direct';
+  }
+
+  String _summarizeProducts(Data order) {
+    final details = order.orderdetail ?? [];
+    if (details.isEmpty) return 'Factory order items';
+    final first = (details.first.productname ?? 'Factory Product').trim();
+    if (details.length == 1) return first;
+    return '$first + ${details.length - 1} more item${details.length - 1 > 1 ? 's' : ''}';
+  }
+
+  /// Renders a single-row Blinkit / Zepto style thumbnail strip showing up to 4
+  /// product images cleanly; if there are more items, the last tile overlays `+N`.
+  Widget _buildProductThumbRow(List<Orderdetail> items) {
+    if (items.isEmpty) {
+      return Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: const Icon(Icons.inventory_2_outlined,
+            size: 22, color: Color(0xFF9CA3AF)),
+      );
+    }
+
+    const int maxSlots = 4;
+    final bool hasOverflow = items.length > maxSlots;
+    final int visibleThumbs = hasOverflow ? maxSlots - 1 : items.length;
+    final int extraCount = items.length - visibleThumbs;
+
+    return Row(
+      children: [
+        for (int i = 0; i < visibleThumbs; i++) ...[
+          Container(
+            width: 54,
+            height: 54,
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF9FAFB),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(11),
+              child: AppNetworkImage(
+                imageUrl:
+                    AppAssetImage.buildStorageImageUrl(items[i].productimage),
+                width: 54,
+                height: 54,
+                fit: BoxFit.cover,
+                fallbackIcon: Icons.format_paint_outlined,
+              ),
+            ),
+          ),
+        ],
+        if (hasOverflow)
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: Opacity(
+                    opacity: 0.25,
+                    child: AppNetworkImage(
+                      imageUrl: AppAssetImage.buildStorageImageUrl(
+                          items[visibleThumbs].productimage),
+                      width: 54,
+                      height: 54,
+                      fit: BoxFit.cover,
+                      fallbackIcon: Icons.inventory_2_outlined,
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF111827).withOpacity(0.62),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Center(
+                    child: Text(
+                      extraCount >= 10 ? '+10+' : '+$extraCount',
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildOrderCard(BuildContext context, Data order) {
+    final latestStatusObj =
+        (order.orderstatus != null && order.orderstatus!.isNotEmpty)
+            ? order.orderstatus!.first
+            : null;
+    final String statusText = (latestStatusObj?.status ?? 'Pending').trim();
+    final String statusLabel =
+        statusText.isNotEmpty ? statusText.toUpperCase() : 'PENDING';
+    final String statusMsg = (latestStatusObj?.msg ?? '').trim();
+    final String paymentStatus = (order.paymentStatus ?? 'Paid').trim();
+    final bool isPaid = paymentStatus.toLowerCase() == 'paid' ||
+        paymentStatus.toLowerCase() == 'success';
+    final List<Orderdetail> items = order.orderdetail ?? [];
+    final int skuCount = items.length;
+    final int unitCount = _countOrderUnits(order);
+    final String companyName = _resolveCompanyName(order);
+    final String summaryText = _summarizeProducts(order);
+    final num grandTotal = order.grandtotal ?? 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    TrackOrderScreen(orderid: order.orderno ?? ''),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Status Row + Order # & Date
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: _statusBg(statusText),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        _statusIcon(statusText),
+                        size: 20,
+                        color: _statusFg(statusText),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  statusLabel,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: _statusFg(statusText),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: isPaid
+                                      ? const Color(0xFFDCFCE7)
+                                      : const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isPaid ? 'PAID' : paymentStatus.toUpperCase(),
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w700,
+                                    color: isPaid
+                                        ? const Color(0xFF15803D)
+                                        : const Color(0xFFB45309),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            '#${order.orderno ?? ''} • ${formatDate(order.createdAt ?? '')}',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF6B7280),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 15,
+                      color: Color(0xFF9CA3AF),
+                    ),
+                  ],
+                ),
+
+                if (statusMsg.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      statusMsg,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        color: const Color(0xFF4B5563),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 12),
+
+                // Blinkit / Zepto Single-Row Product Thumbnail Strip
+                _buildProductThumbRow(items),
+
+                const SizedBox(height: 10),
+
+                // Company + Product & Qty Summary
+                Text(
+                  companyName,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryColor,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  summaryText,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF111827),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+
+                if (order.ordertrack?.lrno != null &&
+                    order.ordertrack!.lrno!.trim().isNotEmpty &&
+                    order.ordertrack!.lrno!.trim().toUpperCase() != 'NA') ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.local_shipping_outlined,
+                          size: 13, color: Color(0xFF0284C7)),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'LR: ${order.ordertrack!.lrno} • ${order.ordertrack?.transname ?? 'Transport Dispatched'}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0369A1),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+                ),
+
+                // Bottom Total + View Summary Pill
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$skuCount item${skuCount == 1 ? '' : 's'} ($unitCount pack${unitCount == 1 ? '' : 's'})',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            color: const Color(0xFF6B7280),
+                          ),
+                        ),
+                        Text(
+                          '₹${grandTotal.toStringAsFixed(2)}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF111827),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFECACA)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'View Summary',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryColor,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 14,
+                            color: AppColors.primaryColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    double height = MediaQuery.of(context).size.height;
-    double width = MediaQuery.of(context).size.width;
-    return Scaffold(body: Consumer<OrderHistoryProvider>(
-      builder: (context, provider, child) {
-        return provider.loadingOrderHistory
-            ? CircularProgressIndicatorWidget()
-            : provider.orderHistoryModel == null
-                ? Padding(
-                    padding: EdgeInsets.symmetric(horizontal: width / 20),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          height: height / 26.6,
-                        ),
-                        Padding(
-                          padding:
-                              EdgeInsets.symmetric(horizontal: width / 16.2),
-                          child: InkWell(
-                            onTap: () {
-                              Navigator.pop(context);
-                            },
-                            child: BackButtonWidget(
-                              title: "Order History",
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          height: height / 3.5,
-                        ),
-                        Text(
-                          "Unable to load orders",
-                          style: AppTextStyle.poppinsMedium20(
-                              context: context, fontWeight: FontWeight.w600),
-                        ),
-                        SizedBox(
-                          height: height / 90,
-                        ),
-                        Text(
-                          "Please check your connection and try again",
-                          style: AppTextStyle.poppinsMedium15(
-                              context: context,
-                              color: AppColors.secondaryColor),
-                          textAlign: TextAlign.center,
-                        ),
-                        SizedBox(
-                          height: height / 35,
-                        ),
-                        SizedBox(
-                          width: width / 2.2,
-                          child: RoundButton(
-                            title: "Retry",
-                            onPressed: () {
-                              provider.orderHistory(context: context);
-                            },
-                          ),
-                        ),
-                      ],
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              size: 20, color: Color(0xFF1E293B)),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Consumer<OrderHistoryProvider>(
+          builder: (context, prov, _) {
+            final count = prov.orderHistoryModel?.data?.length ?? 0;
+            return Row(
+              children: [
+                Text(
+                  'My Orders',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF111827),
+                  ),
+                ),
+                if (count > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFECACA)),
                     ),
-                  )
-                : provider.orderHistoryModel?.data == null ||
-                        provider.orderHistoryModel!.data!.isEmpty
-                ? Padding(
-                    padding: EdgeInsets.symmetric(horizontal: width / 20),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          height: height / 26.6,
-                        ),
-                        Padding(
-                          padding:
-                              EdgeInsets.symmetric(horizontal: width / 16.2),
-                          child: InkWell(
-                            onTap: () {
-                              Navigator.pop(context);
-                            },
-                            child: BackButtonWidget(
-                              title: "Order History",
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          height: height / 3,
-                        ),
-                        Text(
-                          "Your Order History is empty",
-                          style: AppTextStyle.poppinsMedium20(
-                              context: context, fontWeight: FontWeight.w600),
-                        ),
-                        SizedBox(
-                          height: height / 90,
-                        ),
-                        Text(
-                          "To see your orders purchase items",
-                          style: AppTextStyle.poppinsMedium15(
-                              context: context,
-                              color: AppColors.secondaryColor),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                    child: Text(
+                      '$count',
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryColor,
+                      ),
                     ),
-                  )
-                : ListView(
-                    children: [
-                      SizedBox(
-                        height: height / 26.6,
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: width / 16.2),
-                        child: BackButtonWidget(
-                          title: "Order History",
-                        ),
-                      ),
-                      SizedBox(
-                        height: height / 23.5,
-                      ),
-                      // Padding(
-                      //   padding: EdgeInsets.symmetric(horizontal: width / 16.2),
-                      //   child: Utils.commonTextFormField(context,
-                      //       height: height,
-                      //       width: width,
-                      //       labelText: "Search",
-                      //       suffixIcon: Icon(
-                      //         Icons.search,
-                      //         color: AppColors.lightText,
-                      //       )),
-                      // ),
-                      // SizedBox(
-                      //   height: height / 23.5,
-                      // ),
-                      ListView.builder(
-                        itemCount:
-                            provider.orderHistoryModel?.data?.length ?? 0,
-                        shrinkWrap: true,
-                        physics: NeverScrollableScrollPhysics(),
-                        itemBuilder: (context, index) {
-                          return Padding(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: width / 16.2, vertical: width / 70),
-                            child: InkWell(
-                              borderRadius:
-                                  BorderRadius.circular(height / 66.6),
-                              onTap: () {
-                                Navigator.push(context, MaterialPageRoute(
-                                  builder: (context) {
-                                    return TrackOrderScreen(
-                                      orderid: provider.orderHistoryModel
-                                              ?.data?[index].orderno ??
-                                          "",
-                                    );
-                                  },
-                                ));
-                              },
-                              child: Card(
-                              child: Container(
-                                width: width,
-                                decoration: BoxDecoration(
-                                    boxShadow: [
-                                      BoxShadow(
-                                          blurRadius: 32,
-                                          color: AppColors.blackColor
-                                              .withOpacity(0.1))
-                                    ],
-                                    // border: Border.all(color: AppColors.primaryColor),
-                                    borderRadius:
-                                        BorderRadius.circular(height / 66.6),
-                                    color: AppColors.whiteColor),
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: width / 20,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SizedBox(
-                                        height: height / 60,
-                                      ),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                "ORDER NUMBER",
-                                                style:
-                                                    AppTextStyle.poppinsBold11(
-                                                        context: context,
-                                                        fontWeight:
-                                                            FontWeight.w400,
-                                                        color: AppColors
-                                                            .secondaryColor),
-                                              ),
-                                              SizedBox(
-                                                height: height / 180,
-                                              ),
-                                              Text(
-                                                provider
-                                                        .orderHistoryModel
-                                                        ?.data?[index]
-                                                        .orderno ??
-                                                    "",
-                                                style:
-                                                    AppTextStyle.poppinsBold11(
-                                                        context: context,
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                        color: AppColors
-                                                            .secondaryColor),
-                                              ),
-                                            ],
-                                          ),
-                                          InkWell(
-                                              onTap: () {
-                                                Navigator.push(context,
-                                                    MaterialPageRoute(
-                                                  builder: (context) {
-                                                    return TrackOrderScreen(
-                                                      orderid: provider
-                                                              .orderHistoryModel
-                                                              ?.data?[index]
-                                                              .orderno ??
-                                                          "",
-                                                    );
-                                                  },
-                                                ));
-                                              },
-                                              child: Icon(
-                                                Icons.arrow_forward_ios,
-                                                size: height / 50,
-                                              ))
-                                        ],
-                                      ),
-                                      SizedBox(
-                                        height: height / 70,
-                                      ),
-                                      Row(
-                                        children: [
-                                          Icon(Icons.delivery_dining),
-                                          SizedBox(
-                                            width: width / 30,
-                                          ),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  provider
-                                                                  .orderHistoryModel
-                                                                  ?.data?[index]
-                                                                  .orderstatus !=
-                                                              null &&
-                                                          provider
-                                                              .orderHistoryModel!
-                                                              .data![index]
-                                                              .orderstatus!
-                                                              .isNotEmpty
-                                                      ? (provider
-                                                                  .orderHistoryModel!
-                                                                  .data![index]
-                                                                  .orderstatus![0]
-                                                                  .status ??
-                                                              "")
-                                                          .toUpperCase()
-                                                      : "PENDING",
-                                                  style: AppTextStyle
-                                                      .poppinsBold13(
-                                                    context: context,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: AppColors
-                                                        .secondaryColor,
-                                                  ),
-                                                ),
-                                                if (provider
-                                                            .orderHistoryModel
-                                                            ?.data?[index]
-                                                            .orderstatus !=
-                                                        null &&
-                                                    provider
-                                                        .orderHistoryModel!
-                                                        .data![index]
-                                                        .orderstatus!
-                                                        .isNotEmpty)
-                                                  Text(
-                                                    provider
-                                                            .orderHistoryModel!
-                                                            .data![index]
-                                                            .orderstatus![0]
-                                                            .msg ??
-                                                        "",
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: AppTextStyle
-                                                        .poppinsBold12(
-                                                      context: context,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      color:
-                                                          AppColors.lightText,
-                                                    ),
-                                                  ),
-                                                SizedBox(height: height / 80),
-                                                Text(
-                                                  formatDate(
-                                                    provider
-                                                            .orderHistoryModel
-                                                            ?.data?[index]
-                                                            .createdAt ??
-                                                        "",
-                                                  ),
-                                                  style: AppTextStyle
-                                                      .poppinsBold12(
-                                                    context: context,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: AppColors.lightText,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          SizedBox(width: width / 30),
-                                          Text(
-                                            "MRP\n₹${provider.orderHistoryModel?.data?[index].grandtotal}",
-                                            textAlign: TextAlign.right,
-                                            style:
-                                                AppTextStyle.poppinsRegular14(
-                                                    context: context,
-                                                    color: AppColors
-                                                        .secondaryColor,
-                                                    fontWeight:
-                                                        FontWeight.w500),
-                                          ),
-                                        ],
-                                      ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh Orders',
+            icon: const Icon(Icons.refresh_rounded,
+                size: 22, color: Color(0xFF64748B)),
+            onPressed: () {
+              Provider.of<OrderHistoryProvider>(context, listen: false)
+                  .orderHistory(context: context);
+            },
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: Consumer<OrderHistoryProvider>(
+        builder: (context, provider, child) {
+          if (provider.loadingOrderHistory) {
+            return const Center(child: CircularProgressIndicatorWidget());
+          }
 
-                                      SizedBox(
-                                        height: height / 70,
-                                      ),
-                                      // Row(
-                                      //   children: [
-                                      //     Container(
-                                      //       height: height / 15,
-                                      //       width: width / 10,
-                                      //       decoration: BoxDecoration(
-                                      //         boxShadow: [
-                                      //           BoxShadow(
-                                      //               blurRadius: 32,
-                                      //               color: AppColors.blackColor
-                                      //                   .withOpacity(0.1))
-                                      //         ],
-                                      //         border: Border.all(
-                                      //             color: AppColors.greyColor),
-                                      //         borderRadius:
-                                      //             BorderRadius.circular(
-                                      //                 height / 66.6),
-                                      //         color: AppColors.whiteColor,
-                                      //       ),
-                                      //       child: Padding(
-                                      //         padding:
-                                      //             EdgeInsets.all(height / 200),
-                                      //         child: Center(
-                                      //           child: Image.network(
-                                      //        "${AppAssetImage.imageBaseUrl}storage/app/public/${(provider.orderHistoryModel?.data?[index].orderdetail?[0].productimage)}"    ,
-                                      //             // height: height / 30,
-                                      //           ),
-                                      //         ),
-                                      //       ),
-                                      //     ),
-                                      //     SizedBox(
-                                      //       width: width / 30,
-                                      //     ),
-                                      //     Column(
-                                      //       crossAxisAlignment:
-                                      //           CrossAxisAlignment.start,
-                                      //       children: [
-                                      //         Text(
-                                      //           provider
-                                      //                   .orderHistoryModel
-                                      //                   ?.data?[index]
-                                      //                   .orderdetail?[0]
-                                      //                   .productname ??
-                                      //               "",
-                                      //           style: AppTextStyle
-                                      //               .poppinsRegular14(
-                                      //                   context: context,
-                                      //                   fontWeight:
-                                      //                       FontWeight.w600,
-                                      //                   color: AppColors
-                                      //                       .secondaryColor),
-                                      //         ),
-
-                                      //         SizedBox(
-                                      //           height: height / 120,
-                                      //         ),
-                                      //         Text(
-                                      //           "MRP   ₹${provider.orderHistoryModel?.data?[index].grandtotal}",
-                                      //           style: AppTextStyle
-                                      //               .poppinsRegular14(
-                                      //                   context: context,
-                                      //                   color: AppColors
-                                      //                       .secondaryColor,
-                                      //                   fontWeight:
-                                      //                       FontWeight.w500),
-                                      //         ),
-                                      //       ],
-                                      //     ),
-                                      //     // Column(
-                                      //     //   crossAxisAlignment: CrossAxisAlignment.end,
-                                      //     //   children: [
-                                      //     //     Container(
-                                      //     //       height: height / 47,
-                                      //     //       width: width / 7,
-                                      //     //       decoration:
-                                      //     //           BoxDecoration(color: AppColors.stroke),
-                                      //     //       child: Center(
-                                      //     //           child: Text(
-                                      //     //         "Delivered",
-                                      //     //         style: AppTextStyle.poppinsSemibold10(
-                                      //     //             context: context,
-                                      //     //             color: AppColors.lightText,
-                                      //     //             fontWeight: FontWeight.w500),
-                                      //     //       )),
-                                      //     //     ),
-                                      //     //     SizedBox(
-                                      //     //       height: height / 80,
-                                      //     //     ),
-                                      //     //     Text(
-                                      //     //       "View activity >",
-                                      //     //       style: AppTextStyle.poppinsSemibold10(
-                                      //     //           context: context,
-                                      //     //           color: AppColors.primaryColor),
-                                      //     //     )
-                                      //     //   ],
-                                      //     // )
-                                      //   ],
-                                      // ),
-                                      // SizedBox(
-                                      //   height: height / 60,
-                                      // ),
-                                      // Divider(),
-                                      // InkWell(
-                                      //   onTap: () {},
-                                      //   child: Text(
-                                      //     "Exchange/Return available till 17 June ",
-                                      //     style: AppTextStyle.poppinsRegular14(
-                                      //         context: context,
-                                      //         color: AppColors.neutralGrey),
-                                      //   ),
-                                      // ),
-                                      // Divider(),
-                                      // SizedBox(
-                                      //   height: height / 60,
-                                      // ),
-                                      // Row(
-                                      //   children: [
-                                      //     Text(
-                                      //       "28 Aug 2023 at 5:20PM",
-                                      //       style: AppTextStyle.poppinsRegular14(
-                                      //           context: context),
-                                      //     ),
-                                      //     Spacer(),
-                                      //     Text(
-                                      //       "23.00",
-                                      //       style: AppTextStyle.poppinsRegular14(
-                                      //           context: context,
-                                      //           fontWeight: FontWeight.w600),
-                                      //     ),
-                                      //   ],
-                                      // ),
-
-                                      // SizedBox(
-                                      //   height: height / 50,
-                                      // ),
-                                      // RoundButton(
-                                      //   title: "Return",
-                                      //   onPressed: () {},
-                                      // ),
-                                      SizedBox(
-                                        height: height / 40,
-                                      )
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            ),
-                          );
-                        },
+          if (provider.orderHistoryModel == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.cloud_off_rounded,
+                        size: 56, color: AppColors.primaryColor.withOpacity(0.6)),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Unable to load orders',
+                      style: GoogleFonts.poppins(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF111827),
                       ),
-                      SizedBox(
-                        height: height / 23.3,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Please check your internet connection and try again.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        color: const Color(0xFF6B7280),
                       ),
-                    ],
-                  );
-      },
-    ));
+                    ),
+                    const SizedBox(height: 18),
+                    ElevatedButton.icon(
+                      onPressed: () => provider.orderHistory(context: context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryColor,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: Text('Retry',
+                          style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final orders = provider.orderHistoryModel?.data ?? [];
+          if (orders.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 88,
+                      height: 88,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFEF2F2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.inventory_2_outlined,
+                          size: 42, color: AppColors.primaryColor),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'No Orders Yet',
+                      style: GoogleFonts.poppins(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'When you place a factory direct order, it will appear here with live tracking and invoice details.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        color: const Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return RefreshIndicator(
+            color: AppColors.primaryColor,
+            onRefresh: () => provider.orderHistory(context: context),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              itemCount: orders.length,
+              itemBuilder: (context, index) =>
+                  _buildOrderCard(context, orders[index]),
+            ),
+          );
+        },
+      ),
+    );
   }
 }
 

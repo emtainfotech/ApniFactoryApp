@@ -181,12 +181,12 @@ class Attributes {
       this.attributeid});
 
   Attributes.fromJson(Map<String, dynamic> json) {
-    color = json['color'];
-    boxpacking = json['boxpacking'];
-    quantity = json['quantity'];
-    price = json['price'];
-    oldprice = json['oldprice'];
-    attributeid = json['attributeid'];
+    color = json['color']?.toString();
+    boxpacking = json['boxpacking']?.toString();
+    quantity = int.tryParse(json['quantity']?.toString() ?? '');
+    price = num.tryParse(json['price']?.toString() ?? '');
+    oldprice = num.tryParse(json['oldprice']?.toString() ?? '');
+    attributeid = int.tryParse(json['attributeid']?.toString() ?? json['attribute_id']?.toString() ?? '');
   }
 
   Map<String, dynamic> toJson() {

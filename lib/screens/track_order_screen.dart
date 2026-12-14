@@ -1,15 +1,18 @@
 import 'dart:convert';
 import 'dart:developer';
 import 'package:apni_factory/api_services/creator_api_services.dart';
+import 'package:apni_factory/model/single_order_detail_model.dart';
 import 'package:apni_factory/provider/single_order_detail_provider.dart';
 import 'package:apni_factory/shared_pref.dart';
 import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
-import 'package:apni_factory/res/textstyle.dart';
-import 'package:apni_factory/res/widgets/back_button_widget.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
-import 'package:apni_factory/res/widgets/round_button.dart';
+import 'package:apni_factory/screens/return_list_screen.dart';
+import 'package:apni_factory/screens/return_request_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -22,6 +25,8 @@ class TrackOrderScreen extends StatefulWidget {
 }
 
 class _TrackOrderScreenState extends State<TrackOrderScreen> {
+  bool _sendingWhatsappTemplate = false;
+
   @override
   void initState() {
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
@@ -31,6 +36,48 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
     });
     // TODO: implement initState
     super.initState();
+  }
+
+  Future<void> _sendOrderUpdateOnWhatsapp(
+      BuildContext ctx, SingleOrderDetailProvider provider) async {
+    setState(() => _sendingWhatsappTemplate = true);
+    try {
+      final String customerId = await SharedPref.getUserLoginId();
+      final String mobile = await SharedPref.getUserMobile();
+      final String orderNo =
+          provider.singleOrderDetailModel?.data?.orderno?.toString() ??
+              widget.orderid.toString();
+      final statuses = provider.singleOrderDetailModel?.data?.status;
+      final String latestStatus =
+          (statuses != null && statuses.isNotEmpty)
+              ? (statuses.last.status?.toString() ?? 'Processing')
+              : 'Processing';
+      final res = await CreatorApiServices.sendWhatsappTemplate(
+        actionon: 'order_status',
+        customerId: customerId,
+        mobile: mobile,
+        orderNo: orderNo,
+        status: latestStatus,
+        note: 'Latest order status copy from Apni Factory.',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(
+          backgroundColor:
+              res['ok'] == true ? Colors.green.shade700 : Colors.red.shade700,
+          content: Text(
+            res['ok'] == true
+                ? 'WhatsApp order status template sent!'
+                : (res['message']?.toString() ??
+                    'Failed to send WhatsApp update'),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sendingWhatsappTemplate = false);
+      }
+    }
   }
 
   Future<int?> _resolveFulfilmentId(
@@ -377,1151 +424,1273 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
       qtyController.dispose();
     });
   }
+  Widget _buildSectionCard({
+    required String title,
+    required IconData icon,
+    required Widget child,
+    Widget? trailing,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.025),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 16, color: AppColors.primaryColor),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF111827),
+                  ),
+                ),
+              ),
+              if (trailing != null) trailing,
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKeyValueRow(
+    String label,
+    String value, {
+    bool isBold = false,
+    Color? valueColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 5,
+            child: Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: isBold ? 13 : 12,
+                fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
+                color: isBold
+                    ? const Color(0xFF111827)
+                    : const Color(0xFF6B7280),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 6,
+            child: Text(
+              value.trim().isNotEmpty ? value.trim() : '—',
+              textAlign: TextAlign.right,
+              style: GoogleFonts.poppins(
+                fontSize: isBold ? 14 : 12,
+                fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
+                color: valueColor ?? const Color(0xFF111827),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _resolveAttributePackText(Attribute attr) {
+    final String pack = (attr.boxpacking ?? '').trim();
+    final int? pcs = attr.boxpcs;
+    final String cleanPack =
+        (pack.isNotEmpty && pack.toLowerCase() != 'null')
+            ? pack
+            : 'Standard Pack';
+    if (pcs != null && pcs > 0) {
+      return '$cleanPack × $pcs pcs';
+    }
+    return cleanPack;
+  }
+
+  num _resolveAttributeLineTotal(Attribute attr) {
+    if ((attr.totalprice ?? 0) > 0) return attr.totalprice!;
+    if ((attr.amntaftrcoupn ?? 0) > 0) return attr.amntaftrcoupn!;
+    final num unit = _resolveAttributeUnitPrice(attr);
+    final int qty = attr.qty ?? 1;
+    return unit * (qty > 0 ? qty : 1);
+  }
+
+  num _resolveAttributeUnitPrice(Attribute attr) {
+    if ((attr.unitprice ?? 0) > 0) return attr.unitprice!;
+    if ((attr.prprice ?? 0) > 0) return attr.prprice!;
+    if ((attr.totalprice ?? 0) > 0 && (attr.qty ?? 0) > 0) {
+      return attr.totalprice! / attr.qty!;
+    }
+    return 0;
+  }
+
+  List<Map<String, String>> _parseTaxItems(String? taxDetailJson) {
+    if (taxDetailJson == null || taxDetailJson.trim().isEmpty) return [];
+    try {
+      final decoded = jsonDecode(taxDetailJson);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((m) => {
+                  'name': (m['name'] ?? 'GST').toString(),
+                  'value': (m['value'] ?? '0').toString(),
+                })
+            .toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Map<String, String> _parseTxnFields(Transection? txn) {
+    final Map<String, String> out = {};
+    final raw = (txn?.txndetail ?? '').trim();
+    if (raw.isEmpty || raw == '0') return out;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        decoded.forEach((k, v) {
+          final val = (v ?? '').toString().trim();
+          if (val.isNotEmpty && val.toLowerCase() != 'null') {
+            out[k.toString()] = val;
+          }
+        });
+      }
+    } catch (_) {}
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
-    double height = MediaQuery.of(context).size.height;
-    double width = MediaQuery.of(context).size.width;
     return Scaffold(
-        backgroundColor: AppColors.whiteColor,
-        body: Consumer<SingleOrderDetailProvider>(
-          builder: (context, provider, child) {
-            return provider.loadingSingleOrderDetail
-                ? CircularProgressIndicatorWidget()
-                : Stack(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              size: 20, color: Color(0xFF1E293B)),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          "Order Summary",
+          style: GoogleFonts.poppins(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF111827),
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: "Refresh Order",
+            icon: const Icon(Icons.refresh_rounded,
+                size: 22, color: Color(0xFF64748B)),
+            onPressed: () {
+              Provider.of<SingleOrderDetailProvider>(context, listen: false)
+                  .singleOrderDetail(context: context, orderno: widget.orderid);
+            },
+          ),
+        ],
+      ),
+      body: Consumer<SingleOrderDetailProvider>(
+        builder: (context, provider, child) {
+          if (provider.loadingSingleOrderDetail) {
+            return const Center(child: CircularProgressIndicatorWidget());
+          }
+
+          final Data? order = provider.singleOrderDetailModel?.data;
+          if (order == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.receipt_long_outlined,
+                        size: 56,
+                        color: AppColors.primaryColor.withOpacity(0.5)),
+                    const SizedBox(height: 14),
+                    Text(
+                      "Unable to load order details",
+                      style: GoogleFonts.poppins(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () => provider.singleOrderDetail(
+                          context: context, orderno: widget.orderid),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryColor,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: Text("Retry",
+                          style:
+                              GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final List<Status> statuses = order.status ?? [];
+          final String latestStatus = statuses.isNotEmpty
+              ? (statuses.last.status ?? 'Pending').toUpperCase()
+              : 'PENDING';
+          final String paymentStatus =
+              (order.paymentStatus ?? order.transection?.status ?? 'Paid')
+                  .trim();
+          final bool isPaid = paymentStatus.toLowerCase() == 'paid' ||
+              paymentStatus.toLowerCase() == 'success' ||
+              paymentStatus.toLowerCase() == 'captured';
+
+          final List<Orderdetail> items = order.orderdetail ?? [];
+          num computedItemsSubtotal = 0;
+          int totalUnits = 0;
+          for (final item in items) {
+            for (final attr in (item.attribute ?? <Attribute>[])) {
+              computedItemsSubtotal += _resolveAttributeLineTotal(attr);
+              totalUnits += (attr.qty ?? 1);
+            }
+          }
+
+          final num netAmount =
+              (order.netamount ?? 0) > 0 ? order.netamount! : computedItemsSubtotal;
+          final num taxAmount = order.taxamount ?? 0;
+          final num sellerCoupon = order.sellercouponamount ?? 0;
+          final num adminCoupon = order.admincouponamount ?? 0;
+          final num grandTotal =
+              (order.grandtotal ?? 0) > 0 ? order.grandtotal! : (netAmount + taxAmount);
+
+          final taxRows = _parseTaxItems(order.taxdetail);
+          final txnFields = _parseTxnFields(order.transection);
+          final String sellerName = (order.company?.name ?? '').trim().isNotEmpty
+              ? order.company!.name!.trim()
+              : (items.isNotEmpty && (items.first.brdcmpcat ?? '').isNotEmpty
+                  ? items.first.brdcmpcat!.split('/').first.trim()
+                  : 'Verified Factory Seller');
+          final String sellerLoc = [
+            if ((order.company?.city ?? '').trim().isNotEmpty &&
+                order.company!.city!.trim().toUpperCase() != 'NA')
+              order.company!.city!.trim(),
+            if ((order.company?.state ?? '').trim().isNotEmpty &&
+                order.company!.state!.trim().toUpperCase() != 'NA')
+              order.company!.state!.trim(),
+          ].join(', ');
+
+          return RefreshIndicator(
+            color: AppColors.primaryColor,
+            onRefresh: () => provider.singleOrderDetail(
+                context: context, orderno: widget.orderid),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              children: [
+                // 1. Official Order Hero Banner
+                Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF7F1D1D), Color(0xFFB91C1C)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryColor.withOpacity(0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      provider.singleOrderDetailModel?.data?.status?.last
-                                      .status ==
-                                  "rejected" ||
-                              provider.singleOrderDetailModel?.data?.status
-                                      ?.last.status ==
-                                  "pending"
-                          ? Center(
-                              child: Transform.rotate(
-                                angle: -0.5,
-                                child: Opacity(
-                                  opacity: 0.1,
-                                  child: Text(
-                                    provider.singleOrderDetailModel?.data
-                                            ?.status?.last.status
-                                            .toString().toUpperCase() ??
-                                        "",
-                                    style: TextStyle(
-                                      fontSize: height / 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                          : SizedBox.shrink(),
-                      ListView(
+                      Row(
                         children: [
-                          SizedBox(
-                            height: height / 26.6,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: BackButtonWidget(
-                              title: "Order Summary",
-                            ),
-                          ),
-                          SizedBox(
-                            height: height / 46,
-                          ),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Divider()),
-                          SizedBox(
-                            height: height / 46,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Text(
-                              "Order Details",
-                              style: AppTextStyle.poppinsRegular16(
-                                  context: context,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.secondaryColor),
-                            ),
-                          ),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "ORDER PLACED",
-                                    style: AppTextStyle.poppinsBold13(
-                                        context: context,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.secondaryColor),
-                                  ),
-                                  Text(
-                                    formatDate(provider.singleOrderDetailModel
-                                            ?.data?.createdAt ??
-                                        ""),
-                                    style: AppTextStyle.poppinsRegular14(
-                                        context: context,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.secondaryColor),
-                                  )
-                                ],
-                              )),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "ORDER NUMBER",
-                                    style: AppTextStyle.poppinsBold13(
-                                        context: context,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.secondaryColor),
-                                  ),
-                                  Text(
-                                    provider.singleOrderDetailModel?.data
-                                            ?.orderno ??
-                                        "",
-                                    style: AppTextStyle.poppinsRegular14(
-                                        context: context,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.secondaryColor),
-                                  )
-                                ],
-                              )),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "Total",
-                                    style: AppTextStyle.poppinsBold13(
-                                        context: context,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.secondaryColor),
-                                  ),
-                                  Text(
-                                    "₹ ${provider.singleOrderDetailModel?.data?.grandtotal ?? ""}",
-                                    style: AppTextStyle.poppinsRegular14(
-                                        context: context,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.secondaryColor),
-                                  )
-                                ],
-                              )),
-                          SizedBox(
-                            height: height / 30,
-                          ),
-                          // Phase 5.2: Buyer Handover Acknowledgement & Shortage/Damage Reporting
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: width / 16.2),
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Divider(),
-                                SizedBox(height: height / 60),
                                 Text(
-                                  "Consignment Handover & Quality Verification",
-                                  style: AppTextStyle.poppinsRegular16(
-                                    context: context,
+                                  'ORDER REFERENCE',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.secondaryColor,
+                                    color: Colors.white.withOpacity(0.78),
+                                    letterSpacing: 0.6,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  "Upon physical handover from transporter or factory gate, verify your shipment. Note: LR upload is dispatch evidence, not proof of delivery.",
-                                  style: AppTextStyle.poppinsBold12(
-                                    context: context,
-                                    fontWeight: FontWeight.w400,
-                                    color: Colors.grey.shade700,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 2),
                                 Row(
                                   children: [
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: () => _showDisputeReportingDialog(context, provider),
-                                        icon: const Icon(Icons.report_problem_outlined, color: Colors.deepOrange, size: 18),
-                                        label: const Text(
-                                          "Report Issue / Dispute",
-                                          style: TextStyle(color: Colors.deepOrange, fontSize: 12, fontWeight: FontWeight.w600),
+                                    Flexible(
+                                      child: Text(
+                                        order.orderno ?? '',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
                                         ),
-                                        style: OutlinedButton.styleFrom(
-                                          side: const BorderSide(color: Colors.deepOrange),
-                                          padding: const EdgeInsets.symmetric(vertical: 12),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: ElevatedButton.icon(
-                                        onPressed: () => _showReceiptAcknowledgementDialog(context, provider),
-                                        icon: const Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
-                                        label: const Text(
-                                          "Acknowledge Receipt",
-                                          style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.green.shade700,
-                                          padding: const EdgeInsets.symmetric(vertical: 12),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                        ),
-                                      ),
+                                    const SizedBox(width: 6),
+                                    InkWell(
+                                      onTap: () {
+                                        Clipboard.setData(ClipboardData(
+                                            text: order.orderno ?? ''));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content:
+                                                Text('Order number copied'),
+                                            duration: Duration(seconds: 1),
+                                          ),
+                                        );
+                                      },
+                                      child: Icon(Icons.copy_rounded,
+                                          size: 15,
+                                          color: Colors.white.withOpacity(0.9)),
                                     ),
                                   ],
                                 ),
-                                SizedBox(height: height / 40),
                               ],
                             ),
                           ),
-                          ListView.builder(
-                            shrinkWrap: true,
-                            physics: NeverScrollableScrollPhysics(),
-                            itemCount: provider.singleOrderDetailModel?.data
-                                    ?.status?.length ??
-                                0,
-                            itemBuilder: (context, index) {
-                              return Padding(
-                                padding: EdgeInsets.symmetric(
-                                    horizontal: width / 16.2,
-                                    vertical: height / 100),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.check_circle,
-                                      color:
-                                          const Color.fromARGB(255, 10, 84, 13),
-                                    ),
-                                    SizedBox(
-                                      width: width / 30,
-                                    ),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          provider.singleOrderDetailModel?.data
-                                                  ?.status?[index].status.toString().toUpperCase() ??
-                                              "",
-                                          style: AppTextStyle.poppinsRegular16(
-                                              context: context,
-                                              fontWeight: FontWeight.w500,
-                                              color: AppColors.secondaryColor),
-                                        ),
-                                        Text(
-                                          provider.singleOrderDetailModel?.data
-                                                  ?.status?[index].msg ??
-                                              "",
-                                          style: AppTextStyle.poppinsBold12(
-                                              context: context,
-                                              fontWeight: FontWeight.w500,
-                                              color: AppColors.lightText),
-                                        ),
-                                        SizedBox(
-                                          height: height / 80,
-                                        ),
-                                        Text(
-                                          formatDate(provider
-                                                  .singleOrderDetailModel
-                                                  ?.data
-                                                  ?.status?[index]
-                                                  .createdAt ??
-                                              ""),
-                                          style: AppTextStyle.poppinsRegular14(
-                                              context: context,
-                                              fontWeight: FontWeight.w500,
-                                              color: AppColors.lightText),
-                                        ),
-                                      ],
-                                    )
-                                  ],
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: isPaid
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFFD97706),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              isPaid ? 'PAID' : paymentStatus.toUpperCase(),
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Placed: ${formatDateTime(order.createdAt ?? '')}',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11.5,
+                                    color: Colors.white.withOpacity(0.9),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              );
-                            },
+                                Text(
+                                  'Status: $latestStatus • ${items.length} SKU${items.length == 1 ? '' : 's'} ($totalUnits units)',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white.withOpacity(0.88),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
                           ),
-                          SizedBox(
-                            height: height / 46,
+                          const SizedBox(width: 10),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                'GRAND TOTAL',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9,
+                                  color: Colors.white.withOpacity(0.75),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                '₹${grandTotal.toStringAsFixed(2)}',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
                           ),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Divider()),
-                          Padding(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: width / 16.2, vertical: width / 70),
-                            child: Card(
-                              child: Container(
-                                width: width,
-                                decoration: BoxDecoration(
-                                    boxShadow: [
-                                      BoxShadow(
-                                          blurRadius: 5,
-                                          color: AppColors.blackColor
-                                              .withOpacity(0.1))
-                                    ],
-                                    // border: Border.all(color: AppColors.primaryColor),
-                                    borderRadius:
-                                        BorderRadius.circular(height / 66.6),
-                                    color: AppColors.whiteColor),
-                                child: ListView.builder(
-                                  shrinkWrap: true,
-                                  physics: NeverScrollableScrollPhysics(),
-                                  itemCount: provider.singleOrderDetailModel
-                                          ?.data?.orderdetail?.length ??
-                                      0,
-                                  itemBuilder: (context, index) {
-                                    return Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: width / 20,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          // SizedBox(
-                                          //   height: height / 60,
-                                          // ),
-                                          SizedBox(
-                                            height: height / 70,
-                                          ),
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  Container(
-                                                    height: height / 19,
-                                                    width: width / 10,
-                                                    decoration: BoxDecoration(
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                            blurRadius: 32,
-                                                            color: AppColors
-                                                                .blackColor
-                                                                .withOpacity(
-                                                                    0.1))
-                                                      ],
-                                                      border: Border.all(
-                                                          color: AppColors
-                                                              .greyColor),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              height / 66.6),
-                                                      color:
-                                                          AppColors.whiteColor,
-                                                    ),
-                                                    child: Padding(
-                                                      padding: EdgeInsets.all(
-                                                          height / 200),
-                                                      child: Center(
-                                                        child: Image.network(
-                                                          "${AppAssetImage.imageBaseUrl}storage/app/public/${(provider.singleOrderDetailModel?.data?.orderdetail?[index].productimage)}",
-                                                          // height: height / 30,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  SizedBox(
-                                                    width: width / 30,
-                                                  ),
-                                                  Expanded(
-                                                    child: Column(
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
-                                                      children: [
-                                                        Text(
-                                                          provider
-                                                                  .singleOrderDetailModel
-                                                                  ?.data
-                                                                  ?.orderdetail?[
-                                                                      index]
-                                                                  .productname ??
-                                                              "",
-                                                          style: AppTextStyle
-                                                              .poppinsRegular14(
-                                                                  context:
-                                                                      context,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
-                                                                  color: AppColors
-                                                                      .secondaryColor),
-                                                        ),
-                                                        Text(
-                                                          provider
-                                                                  .singleOrderDetailModel
-                                                                  ?.data
-                                                                  ?.orderdetail?[
-                                                                      index]
-                                                                  .brdcmpcat ??
-                                                              "",
-                                                          style: AppTextStyle
-                                                              .poppinsSemibold10(
-                                                                  context:
-                                                                      context,
-                                                                  color: AppColors
-                                                                      .lightText,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w500),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              SizedBox(
-                                                height: height / 120,
-                                              ),
-                                              Padding(
-                                                padding: EdgeInsets.only(
-                                                    bottom: height / 60),
-                                                child: Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment
-                                                          .spaceBetween,
-                                                  children: [
-                                                    Column(
-                                                      children: [
-                                                        Text("Size",
-                                                            style: AppTextStyle.poppinsBold13(
-                                                                context:
-                                                                    context,
-                                                                color: AppColors
-                                                                    .secondaryColor,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600)),
-                                                      ],
-                                                    ),
-                                                    SizedBox(
-                                                      width: width / 10,
-                                                    ),
-                                                    Text("Quantity",
-                                                        style: AppTextStyle
-                                                            .poppinsBold13(
-                                                                context:
-                                                                    context,
-                                                                color: AppColors
-                                                                    .secondaryColor,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600)),
-                                                    SizedBox(
-                                                      width: width / 10,
-                                                    ),
-                                                    Text("Price",
-                                                        style: AppTextStyle
-                                                            .poppinsBold13(
-                                                                context:
-                                                                    context,
-                                                                color: AppColors
-                                                                    .secondaryColor,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600)),
-                                                    SizedBox(
-                                                      width: width / 10,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              ListView.builder(
-                                                shrinkWrap: true,
-                                                physics:
-                                                    NeverScrollableScrollPhysics(),
-                                                itemCount: provider
-                                                        .singleOrderDetailModel
-                                                        ?.data
-                                                        ?.orderdetail?[index]
-                                                        .attribute
-                                                        ?.length ??
-                                                    0,
-                                                itemBuilder:
-                                                    (context, attrindex) {
-                                                  return Padding(
-                                                    padding: EdgeInsets.only(
-                                                        bottom: height / 60),
-                                                    child: Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .spaceBetween,
-                                                      children: [
-                                                        Column(
-                                                          children: [
-                                                            Row(
-                                                              children: [
-                                                                Text(
-                                                                    "${provider.singleOrderDetailModel?.data?.orderdetail?[index].attribute?[attrindex].boxpacking ?? ""} * ${provider.singleOrderDetailModel?.data?.orderdetail?[index].attribute?[attrindex].boxpcs.toString() ?? ""}",
-                                                                    style: AppTextStyle.poppinsBold13(
-                                                                        context:
-                                                                            context,
-                                                                        color: AppColors
-                                                                            .secondaryColor,
-                                                                        fontWeight:
-                                                                            FontWeight.w500)),
-                                                              ],
-                                                            ),
-                                                          ],
-                                                        ),
-                                                        SizedBox(
-                                                          width: width / 10,
-                                                        ),
-                                                        Text(
-                                                            provider
-                                                                    .singleOrderDetailModel
-                                                                    ?.data
-                                                                    ?.orderdetail?[
-                                                                        index]
-                                                                    .attribute?[
-                                                                        attrindex]
-                                                                    .qty
-                                                                    .toString() ??
-                                                                "",
-                                                            style: AppTextStyle.poppinsBold13(
-                                                                context:
-                                                                    context,
-                                                                color: AppColors
-                                                                    .secondaryColor,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w500)),
-                                                        SizedBox(
-                                                          width: width / 10,
-                                                        ),
-                                                        Text(
-                                                            "₹ ${provider.singleOrderDetailModel?.data?.orderdetail?[index].attribute?[attrindex].totalprice ?? ""}",
-                                                            style: AppTextStyle.poppinsBold13(
-                                                                context:
-                                                                    context,
-                                                                color: AppColors
-                                                                    .secondaryColor,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w500)),
-                                                        SizedBox(
-                                                          width: width / 10,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  );
-                                                },
-                                              )
-                                            ],
-                                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
 
-                                          Divider(),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
+                // 2. Order Status Timeline
+                if (statuses.isNotEmpty)
+                  _buildSectionCard(
+                    title: 'Order Timeline & Progress',
+                    icon: Icons.timeline_rounded,
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < statuses.length; i++) ...[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Column(
+                                children: [
+                                  Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                    color: i == statuses.length - 1
+                                        ? const Color(0xFF16A34A)
+                                        : AppColors.primaryColor,
+                                  ),
+                                  if (i != statuses.length - 1)
+                                    Container(
+                                      width: 2,
+                                      height: 26,
+                                      color: const Color(0xFFE5E7EB),
+                                    ),
+                                ],
                               ),
-                            ),
-                          ),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Divider(),
-                          ),
-                          SizedBox(
-                            height: height / 46,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Text(
-                              "Ship to",
-                              style: AppTextStyle.poppinsRegular16(
-                                  context: context,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.secondaryColor),
-                            ),
-                          ),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Text(
-                              formatAddress(
-                                provider.singleOrderDetailModel?.data
-                                        ?.address ??
-                                    "",
-                              ),
-                              style: AppTextStyle.poppinsRegular14(
-                                  context: context,
-                                  color: AppColors.secondaryColor,
-                                  fontWeight: FontWeight.w400),
-                            ),
-                          ),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Divider(),
-                          ),
-                          SizedBox(
-                            height: height / 46,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Text(
-                              "Order Summary",
-                              style: AppTextStyle.poppinsRegular16(
-                                  context: context,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.secondaryColor),
-                            ),
-                          ),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Container(
-                                width: width,
-                                decoration: BoxDecoration(
-                                    color: AppColors.whiteColor,
-                                    borderRadius:
-                                        BorderRadius.circular(height / 30),
-                                    boxShadow: [BoxShadow()]),
+                              const SizedBox(width: 10),
+                              Expanded(
                                 child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal: height / 55),
+                                  padding: const EdgeInsets.only(bottom: 10),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      SizedBox(
-                                        height: height / 30,
-                                      ),
                                       Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Text(
-                                            "Item(s) Subtotal",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w500),
+                                          Flexible(
+                                            child: Text(
+                                              (statuses[i].status ?? '')
+                                                  .toUpperCase(),
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color:
+                                                    const Color(0xFF111827),
+                                              ),
+                                            ),
                                           ),
                                           Text(
-                                            "₹ ${provider.singleOrderDetailModel?.data?.netamount ?? ""}",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w500),
-                                          ),
-                                        ],
-                                      ),
-                                      SizedBox(
-                                        height: height / 120,
-                                      ),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            "Tax Amount",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w500),
-                                          ),
-                                          Text(
-                                            "₹ +${provider.singleOrderDetailModel?.data?.taxamount ?? ""}",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w500),
+                                            formatDateTime(
+                                                statuses[i].createdAt ?? ''),
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 10.5,
+                                              color: const Color(0xFF6B7280),
+                                            ),
                                           ),
                                         ],
                                       ),
-                                      SizedBox(
-                                        height: height / 120,
-                                      ),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            "Coupon Amount \n(Seller + Admin)",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w500),
+                                      if ((statuses[i].msg ?? '')
+                                          .trim()
+                                          .isNotEmpty)
+                                        Text(
+                                          statuses[i].msg!.trim(),
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11.5,
+                                            color: const Color(0xFF4B5563),
                                           ),
-                                          Text(
-                                            "- ₹ (${provider.singleOrderDetailModel?.data?.sellercouponamount.toString() ?? ""} + ${provider.singleOrderDetailModel?.data?.admincouponamount.toString()}) ",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w500),
-                                          ),
-                                        ],
-                                      ),
-                                      SizedBox(
-                                        height: height / 120,
-                                      ),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            "Total",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w500),
-                                          ),
-                                          Text(
-                                            "₹ ${provider.singleOrderDetailModel?.data?.grandtotal ?? ""}",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w500),
-                                          ),
-                                        ],
-                                      ),
-                                      Divider(),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            "Grand Total",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w600),
-                                          ),
-                                          Text(
-                                            "₹ ${provider.singleOrderDetailModel?.data?.grandtotal ?? ""}",
-                                            style: AppTextStyle.poppinsBold13(
-                                                context: context,
-                                                color: AppColors.secondaryColor,
-                                                fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      ),
-                                      SizedBox(
-                                        height: height / 30,
-                                      ),
+                                        ),
                                     ],
                                   ),
-                                )),
-                          ),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Divider(),
-                          ),
-                          SizedBox(
-                            height: height / 46,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Text(
-                              "Transaction",
-                              style: AppTextStyle.poppinsRegular16(
-                                  context: context,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.secondaryColor),
-                            ),
-                          ),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "Id",
-                                    style: AppTextStyle.poppinsBold13(
-                                        context: context,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.secondaryColor),
-                                  ),
-                                  Text(
-                                    provider.singleOrderDetailModel?.data
-                                            ?.transection?.txnid ??
-                                        "",
-                                    style: AppTextStyle.poppinsRegular14(
-                                        context: context,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.secondaryColor),
-                                  )
-                                ],
-                              )),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "Status",
-                                    style: AppTextStyle.poppinsBold13(
-                                        context: context,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.secondaryColor),
-                                  ),
-                                  Text(
-                                    provider.singleOrderDetailModel?.data
-                                            ?.transection?.status ??
-                                        "",
-                                    style: AppTextStyle.poppinsRegular14(
-                                        context: context,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.secondaryColor),
-                                  )
-                                ],
-                              )),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Text(
-                              formatTxnDetail(
-                                provider.singleOrderDetailModel?.data
-                                        ?.transection?.txndetail ??
-                                    "",
-                              ),
-                              style: AppTextStyle.poppinsRegular14(
-                                  context: context,
-                                  color: AppColors.secondaryColor,
-                                  fontWeight: FontWeight.w400),
-                            ),
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Divider(),
-                          ),
-                          SizedBox(
-                            height: height / 46,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Text(
-                              "Track Details",
-                              style: AppTextStyle.poppinsRegular16(
-                                  context: context,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.secondaryColor),
-                            ),
-                          ),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "Trans name",
-                                    style: AppTextStyle.poppinsBold13(
-                                        context: context,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.secondaryColor),
-                                  ),
-                                  Text(
-                                    provider.singleOrderDetailModel?.data?.track
-                                            ?.transname ??
-                                        "",
-                                    style: AppTextStyle.poppinsRegular14(
-                                        context: context,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.secondaryColor),
-                                  )
-                                ],
-                              )),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "Contact",
-                                    style: AppTextStyle.poppinsBold13(
-                                        context: context,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.secondaryColor),
-                                  ),
-                                  Text(
-                                    provider.singleOrderDetailModel?.data?.track
-                                            ?.transcontact
-                                            .toString() ??
-                                        "",
-                                    style: AppTextStyle.poppinsRegular14(
-                                        context: context,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.secondaryColor),
-                                  )
-                                ],
-                              )),
-                          Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: width / 16.2),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "Lr No",
-                                    style: AppTextStyle.poppinsBold13(
-                                        context: context,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppColors.secondaryColor),
-                                  ),
-                                  Text(
-                                    provider.singleOrderDetailModel?.data?.track
-                                            ?.lrno
-                                            .toString() ??
-                                        "",
-                                    style: AppTextStyle.poppinsRegular14(
-                                        context: context,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.secondaryColor),
-                                  )
-                                ],
-                              )),
-                          SizedBox(
-                            height: height / 80,
-                          ),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Divider(),
-                          ),
-                          SizedBox(
-                            height: height / 46,
-                          ),
-                          provider.singleOrderDetailModel?.data?.invoiceurl ==
-                                      null ||
-                                  provider.singleOrderDetailModel!.data!
-                                      .invoiceurl!.isEmpty
-                              ? SizedBox.shrink()
-                              : Row(
-                                  children: [
-                                    Padding(
-                                      padding:
-                                          EdgeInsets.only(left: width / 16.2),
-                                      child: Text(
-                                        "Invoice",
-                                        style: AppTextStyle.poppinsRegular16(
-                                            context: context,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.secondaryColor),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: width / 3,
-                                    ),
-                                    Expanded(
-                                      child: Padding(
-                                        padding: EdgeInsets.only(
-                                            right: width / 16.2),
-                                        child: RoundButton(
-                                          title: "Download",
-                                          onPressed: () {
-                                            openInvoice(
-                                              provider.singleOrderDetailModel
-                                                      ?.data?.invoiceurl ??
-                                                  '',
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    )
-                                  ],
                                 ),
-                          SizedBox(
-                            height: height / 30,
+                              ),
+                            ],
                           ),
-                          // Phase 5.2: Buyer Handover Acknowledgement & Shortage/Damage Reporting
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: width / 16.2),
-                            child: Column(
+                        ],
+                      ],
+                    ),
+                  ),
+
+                // 3. Itemized Products Breakdown
+                _buildSectionCard(
+                  title: 'Itemized Products (${items.length})',
+                  icon: Icons.inventory_2_outlined,
+                  child: Column(
+                    children: [
+                      for (int index = 0; index < items.length; index++) ...[
+                        if (index > 0)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: Divider(height: 1, color: Color(0xFFE5E7EB)),
+                          ),
+                        Builder(
+                          builder: (context) {
+                            final item = items[index];
+                            final attrs = item.attribute ?? <Attribute>[];
+                            return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Divider(),
-                                SizedBox(height: height / 60),
-                                Text(
-                                  "Consignment Handover & Quality Verification",
-                                  style: AppTextStyle.poppinsRegular16(
-                                    context: context,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.secondaryColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  "Upon physical handover from transporter or factory gate, verify your shipment. Note: LR upload is dispatch evidence, not proof of delivery.",
-                                  style: AppTextStyle.poppinsBold12(
-                                    context: context,
-                                    fontWeight: FontWeight.w400,
-                                    color: Colors.grey.shade700,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
                                 Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: () => _showDisputeReportingDialog(context, provider),
-                                        icon: const Icon(Icons.report_problem_outlined, color: Colors.deepOrange, size: 18),
-                                        label: const Text(
-                                          "Report Issue / Dispute",
-                                          style: TextStyle(color: Colors.deepOrange, fontSize: 12, fontWeight: FontWeight.w600),
-                                        ),
-                                        style: OutlinedButton.styleFrom(
-                                          side: const BorderSide(color: Colors.deepOrange),
-                                          padding: const EdgeInsets.symmetric(vertical: 12),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    Container(
+                                      width: 56,
+                                      height: 56,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF9FAFB),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                            color: const Color(0xFFE5E7EB)),
+                                      ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(11),
+                                        child: AppNetworkImage(
+                                          imageUrl: AppAssetImage
+                                              .buildStorageImageUrl(
+                                                  item.productimage),
+                                          width: 56,
+                                          height: 56,
+                                          fit: BoxFit.cover,
+                                          fallbackIcon:
+                                              Icons.format_paint_outlined,
                                         ),
                                       ),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
-                                      child: ElevatedButton.icon(
-                                        onPressed: () => _showReceiptAcknowledgementDialog(context, provider),
-                                        icon: const Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
-                                        label: const Text(
-                                          "Acknowledge Receipt",
-                                          style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.green.shade700,
-                                          padding: const EdgeInsets.symmetric(vertical: 12),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                        ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.productname ?? 'Factory Item',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: const Color(0xFF111827),
+                                            ),
+                                          ),
+                                          if ((item.brdcmpcat ?? '')
+                                              .trim()
+                                              .isNotEmpty)
+                                            Text(
+                                              item.brdcmpcat!.trim(),
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 10.5,
+                                                color: const Color(0xFF6B7280),
+                                              ),
+                                            ),
+                                          if ((item.hsn ?? '').trim().isNotEmpty)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 4),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 1.5),
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      const Color(0xFFF3F4F6),
+                                                  borderRadius:
+                                                      BorderRadius.circular(5),
+                                                ),
+                                                child: Text(
+                                                  'HSN: ${item.hsn!.trim()}',
+                                                  style: GoogleFonts.poppins(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        const Color(0xFF374151),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
-                                SizedBox(height: height / 40),
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF9FAFB),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                        color: const Color(0xFFF1F5F9)),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            flex: 5,
+                                            child: Text(
+                                              'Pack / Variant',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF6B7280),
+                                              ),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Text(
+                                              'Qty',
+                                              textAlign: TextAlign.center,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF6B7280),
+                                              ),
+                                            ),
+                                          ),
+                                          Expanded(
+                                            flex: 3,
+                                            child: Text(
+                                              'Amount',
+                                              textAlign: TextAlign.right,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF6B7280),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const Divider(
+                                          height: 12,
+                                          color: Color(0xFFE5E7EB)),
+                                      if (attrs.isEmpty)
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              flex: 5,
+                                              child: Text(
+                                                'Standard Pack',
+                                                style: GoogleFonts.poppins(
+                                                    fontSize: 11.5,
+                                                    color: const Color(
+                                                        0xFF111827)),
+                                              ),
+                                            ),
+                                            Expanded(
+                                              flex: 2,
+                                              child: Text(
+                                                '1',
+                                                textAlign: TextAlign.center,
+                                                style: GoogleFonts.poppins(
+                                                    fontSize: 11.5,
+                                                    fontWeight:
+                                                        FontWeight.w600),
+                                              ),
+                                            ),
+                                            Expanded(
+                                              flex: 3,
+                                              child: Text(
+                                                'Included',
+                                                textAlign: TextAlign.right,
+                                                style: GoogleFonts.poppins(
+                                                    fontSize: 11.5,
+                                                    fontWeight:
+                                                        FontWeight.w600),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else
+                                        for (final attr in attrs) ...[
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 3),
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Expanded(
+                                                  flex: 5,
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        _resolveAttributePackText(
+                                                            attr),
+                                                        style:
+                                                            GoogleFonts.poppins(
+                                                          fontSize: 11.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: const Color(
+                                                              0xFF111827),
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        [
+                                                          if ((attr.color ?? '')
+                                                                  .isNotEmpty &&
+                                                              attr.color !=
+                                                                  'Standard' &&
+                                                              attr.color != '0')
+                                                            'Shade: ${attr.color}',
+                                                          if (_resolveAttributeUnitPrice(
+                                                                  attr) >
+                                                              0)
+                                                            'Rate: ₹${_resolveAttributeUnitPrice(attr).toStringAsFixed(2)}',
+                                                          if ((attr.tax ?? 0) >
+                                                              0)
+                                                            'GST ${attr.tax}%',
+                                                        ].join(' • '),
+                                                        style:
+                                                            GoogleFonts.poppins(
+                                                          fontSize: 10,
+                                                          color: const Color(
+                                                              0xFF6B7280),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  flex: 2,
+                                                  child: Text(
+                                                    '${attr.qty ?? 1}',
+                                                    textAlign: TextAlign.center,
+                                                    style: GoogleFonts.poppins(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: const Color(
+                                                          0xFF111827),
+                                                    ),
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  flex: 3,
+                                                  child: Text(
+                                                    _resolveAttributeLineTotal(
+                                                                attr) >
+                                                            0
+                                                        ? '₹${_resolveAttributeLineTotal(attr).toStringAsFixed(2)}'
+                                                        : '—',
+                                                    textAlign: TextAlign.right,
+                                                    style: GoogleFonts.poppins(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: const Color(
+                                                          0xFF111827),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                    ],
+                                  ),
+                                ),
                               ],
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                // 4. Seller, Buyer & Delivery Address (Dispute-Proof Party Record)
+                _buildSectionCard(
+                  title: 'Seller, Buyer & Delivery Address',
+                  icon: Icons.storefront_outlined,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildKeyValueRow('Seller Factory', sellerName),
+                      if (sellerLoc.isNotEmpty)
+                        _buildKeyValueRow('Factory Location', sellerLoc),
+                      if ((order.company?.gstno ?? '').trim().isNotEmpty)
+                        _buildKeyValueRow(
+                            'Seller GSTIN', order.company!.gstno!.trim()),
+                      if ((order.company?.mobile ?? '').trim().isNotEmpty)
+                        _buildKeyValueRow(
+                            'Seller Contact', order.company!.mobile!.trim()),
+                      if (order.customer != null) ...[
+                        const Divider(height: 16, color: Color(0xFFF1F5F9)),
+                        _buildKeyValueRow(
+                            'Buyer Name', order.customer!.name ?? ''),
+                        if ((order.customer!.mobile ?? '').trim().isNotEmpty)
+                          _buildKeyValueRow(
+                              'Buyer Mobile', order.customer!.mobile!.trim()),
+                        if ((order.customer!.gstorpan ?? '').trim().isNotEmpty)
+                          _buildKeyValueRow('Buyer GSTIN / PAN',
+                              order.customer!.gstorpan!.trim()),
+                      ],
+                      const Divider(height: 16, color: Color(0xFFF1F5F9)),
+                      Text(
+                        'SHIPPING / TRANSPORT ADDRESS',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF6B7280),
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        formatAddress(order.address ?? ''),
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: const Color(0xFF1F2937),
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 5. Tax Invoice, Payment & Transaction Audit
+                _buildSectionCard(
+                  title: 'Billing, Tax & Payment Verification',
+                  icon: Icons.receipt_long_outlined,
+                  trailing: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isPaid
+                          ? const Color(0xFFDCFCE7)
+                          : const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isPaid ? 'VERIFIED' : paymentStatus.toUpperCase(),
+                      style: GoogleFonts.poppins(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: isPaid
+                            ? const Color(0xFF15803D)
+                            : const Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildKeyValueRow(
+                          'Item(s) Net Subtotal', '₹${netAmount.toStringAsFixed(2)}'),
+                      if (sellerCoupon > 0)
+                        _buildKeyValueRow('Seller Coupon Discount',
+                            '- ₹${sellerCoupon.toStringAsFixed(2)}',
+                            valueColor: const Color(0xFF15803D)),
+                      if (adminCoupon > 0)
+                        _buildKeyValueRow(
+                            'Platform Coupon ${(order.admincoupondetail ?? '').isNotEmpty ? "(${order.admincoupondetail})" : ""}',
+                            '- ₹${adminCoupon.toStringAsFixed(2)}',
+                            valueColor: const Color(0xFF15803D)),
+                      if (taxRows.isNotEmpty)
+                        for (final t in taxRows)
+                          _buildKeyValueRow(
+                              t['name'] ?? 'GST', '+ ₹${t['value'] ?? '0'}')
+                      else
+                        _buildKeyValueRow(
+                            'Tax / GST', '+ ₹${taxAmount.toStringAsFixed(2)}'),
+                      _buildKeyValueRow(
+                          'Freight Terms',
+                          order.freightTerms ?? 'To-Pay (Buyer-Paid Freight)'),
+                      const Divider(height: 14, color: Color(0xFFE5E7EB)),
+                      _buildKeyValueRow(
+                        'Grand Total Paid',
+                        '₹${grandTotal.toStringAsFixed(2)}',
+                        isBold: true,
+                        valueColor: AppColors.primaryColor,
+                      ),
+                      const Divider(height: 16, color: Color(0xFFF1F5F9)),
+                      _buildKeyValueRow(
+                          'Payment Gateway',
+                          (order.transection?.gatewayName ?? 'PayU')
+                              .toUpperCase()),
+                      _buildKeyValueRow(
+                          'Transaction ID',
+                          (order.transection?.txnid ?? '').trim().isNotEmpty
+                              ? order.transection!.txnid!
+                              : (isPaid ? (order.orderno ?? 'Verified') : 'Pending')),
+                      if ((order.transection?.gatewayPaymentId ?? '')
+                              .trim()
+                              .isNotEmpty &&
+                          order.transection?.gatewayPaymentId !=
+                              order.transection?.txnid)
+                        _buildKeyValueRow('Gateway Payment ID',
+                            order.transection!.gatewayPaymentId!),
+                      _buildKeyValueRow(
+                          'Payment Mode / Source',
+                          txnFields['mode'] ??
+                              txnFields['payment_source'] ??
+                              order.transection?.txnmethod ??
+                              'Online'),
+                      if ((txnFields['bank_ref_num'] ?? '').isNotEmpty)
+                        _buildKeyValueRow(
+                            'Bank Reference No', txnFields['bank_ref_num']!),
+                      if ((order.paidAt ?? '').trim().isNotEmpty)
+                        _buildKeyValueRow(
+                            'Paid Timestamp', formatDateTime(order.paidAt!)),
+                    ],
+                  ),
+                ),
+
+                // 6. Transport / LR Dispatch & Invoice Download
+                _buildSectionCard(
+                  title: 'Logistics, LR / Bilty & Invoice',
+                  icon: Icons.local_shipping_outlined,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildKeyValueRow(
+                        'Transporter Name',
+                        (order.track?.transname ?? '').trim().isNotEmpty
+                            ? order.track!.transname!
+                            : 'Awaiting seller dispatch',
+                      ),
+                      _buildKeyValueRow(
+                        'Transporter Contact',
+                        (order.track?.transcontact ?? '').trim().isNotEmpty
+                            ? order.track!.transcontact!
+                            : '—',
+                      ),
+                      _buildKeyValueRow(
+                        'LR / Bilty Number',
+                        (order.track?.lrno ?? '').trim().isNotEmpty &&
+                                order.track!.lrno!.trim().toUpperCase() != 'NA'
+                            ? order.track!.lrno!
+                            : 'Not uploaded yet',
+                      ),
+                      if ((order.invoiceurl ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () => openInvoice(order.invoiceurl!),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryColor,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.download_rounded, size: 18),
+                            label: Text(
+                              'Download Official Tax Invoice',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                // 7. Consignment Handover & Quality Verification (Single clean card)
+                _buildSectionCard(
+                  title: 'Consignment Handover & Quality Verification',
+                  icon: Icons.verified_user_outlined,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Upon physical handover from transporter or factory gate, verify your shipment. Note: LR upload is dispatch evidence, not proof of delivery.",
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          color: const Color(0xFF4B5563),
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _showDisputeReportingDialog(
+                                  context, provider),
+                              icon: const Icon(Icons.report_problem_outlined,
+                                  color: Colors.deepOrange, size: 17),
+                              label: Text(
+                                "Report Issue",
+                                style: GoogleFonts.poppins(
+                                    color: Colors.deepOrange,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side:
+                                    const BorderSide(color: Colors.deepOrange),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () =>
+                                  _showReceiptAcknowledgementDialog(
+                                      context, provider),
+                              icon: const Icon(Icons.check_circle_outline,
+                                  color: Colors.white, size: 17),
+                              label: Text(
+                                "Acknowledge",
+                                style: GoogleFonts.poppins(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.green.shade700,
+                                elevation: 0,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
                             ),
                           ),
                         ],
-                      )
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: latestStatus == 'CANCELLED' ||
+                                      latestStatus == 'REJECTED'
+                                  ? null
+                                  : () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => ReturnRequestScreen(
+                                            orderId: order.id ?? 0,
+                                            orderno: (order.orderno ??
+                                                    widget.orderid)
+                                                .toString(),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                              icon: const Icon(Icons.assignment_return_outlined,
+                                  color: Colors.white, size: 17),
+                              label: Text(
+                                "Return / Replace",
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryColor,
+                                elevation: 0,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ReturnListScreen(
+                                      orderno: (order.orderno ?? widget.orderid)
+                                          .toString(),
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.track_changes_outlined,
+                                  color: AppColors.primaryColor, size: 17),
+                              label: Text(
+                                "Order Returns",
+                                style: GoogleFonts.poppins(
+                                  color: AppColors.primaryColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                    color: AppColors.primaryColor),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _sendingWhatsappTemplate
+                              ? null
+                              : () =>
+                                  _sendOrderUpdateOnWhatsapp(context, provider),
+                          icon: _sendingWhatsappTemplate
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.chat_rounded,
+                                  color: Color(0xFF16A34A), size: 18),
+                          label: Text(
+                            _sendingWhatsappTemplate
+                                ? "Sending WhatsApp Template..."
+                                : "Get Order Update on WhatsApp",
+                            style: GoogleFonts.poppins(
+                              color: const Color(0xFF15803D),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFF16A34A)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
                     ],
-                  );
-          },
-        ));
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 }
 
-String formatDate(String date) {
-  if (date.isEmpty) return "";
+String formatDateTime(String date) {
+  if (date.trim().isEmpty) return "—";
   try {
-    return DateTime.parse(date).toLocal().toString().split(' ')[0];
-  } catch (e) {
-    return "";
+    final dt = DateTime.parse(date).toLocal();
+    final String y = dt.year.toString().padLeft(4, '0');
+    final String m = dt.month.toString().padLeft(2, '0');
+    final String d = dt.day.toString().padLeft(2, '0');
+    final String hh = dt.hour.toString().padLeft(2, '0');
+    final String mm = dt.minute.toString().padLeft(2, '0');
+    return '$y-$m-$d • $hh:$mm';
+  } catch (_) {
+    return date.split(' ').first;
   }
-}
-
-Map<String, dynamic> parseAddress(String address) {
-  return jsonDecode(address);
 }
 
 String formatAddress(String addressString) {
   if (addressString.isEmpty || addressString == "0") {
     return "Address not available";
   }
-
   try {
-    final address = jsonDecode(addressString);
-
-    return '''
-${address['name']} (${address['identityname']})
-${address['landmark1']}
-${address['landmark2']}
-${address['city']}, ${address['state']} - ${address['pincode']}
-${address['country']}
-Phone: ${address['phoneno']}
-''';
-  } catch (e) {
-    return "Address not available";
-  }
-}
-
-Map<String, dynamic> parseTxnDetail(String txnDetail) {
-  return jsonDecode(txnDetail);
-}
-
-String formatTxnDetail(String txnDetail) {
-  if (txnDetail.isEmpty || txnDetail == "0") {
-    return "Transaction details not available";
-  }
-
-  try {
-    final txn = jsonDecode(txnDetail);
-
-    return '''
-Payment Source: ${txn['payment_source']}
-
-''';
-  } catch (e) {
-    return "Transaction details not available";
+    final decoded = jsonDecode(addressString);
+    if (decoded is! Map) return addressString;
+    final String nameLine = [
+      (decoded['name'] ?? '').toString().trim(),
+      if ((decoded['identityname'] ?? '').toString().trim().isNotEmpty)
+        '(${decoded['identityname'].toString().trim()})',
+    ].where((e) => e.isNotEmpty).join(' ');
+    final List<String> lines = [
+      nameLine,
+      (decoded['landmark1'] ?? '').toString().trim(),
+      (decoded['landmark2'] ?? '').toString().trim(),
+      [
+        (decoded['city'] ?? '').toString().trim(),
+        (decoded['state'] ?? '').toString().trim(),
+      ].where((e) => e.isNotEmpty).join(', ') +
+          ((decoded['pincode'] ?? '').toString().trim().isNotEmpty
+              ? ' - ${decoded['pincode'].toString().trim()}'
+              : ''),
+      (decoded['country'] ?? '').toString().trim(),
+      if ((decoded['phoneno'] ?? '').toString().trim().isNotEmpty)
+        'Phone: ${decoded['phoneno'].toString().trim()}',
+    ].where((l) => l.isNotEmpty && l.toLowerCase() != 'null').toList();
+    return lines.isNotEmpty ? lines.join('\n') : "Address not available";
+  } catch (_) {
+    return addressString;
   }
 }
 
 Future<void> openInvoice(String url) async {
   final Uri uri = Uri.parse(url);
-
   if (await canLaunchUrl(uri)) {
-    await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   } else {
     throw Exception('Could not launch $url');
   }

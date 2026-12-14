@@ -652,14 +652,13 @@ class CartScreenProvider extends ChangeNotifier {
   int getProductAttributeCartQty(int productId, {int? attributeId}) {
     if (userCartModel == null || productId <= 0) return 0;
     int total = 0;
+    final bool hasAttrFilter = attributeId != null && attributeId > 0;
     for (var catLists in userCartModel!.data.values) {
       for (var group in catLists) {
         for (var prod in group) {
           if (prod.productid == productId) {
             for (var attr in prod.attributeData) {
-              if (attributeId == null ||
-                  attr.attributeid == attributeId ||
-                  attr.productattributeid == attributeId) {
+              if (!hasAttrFilter || attr.productattributeid == attributeId) {
                 total += (attr.qty ?? 0);
               }
             }
@@ -673,14 +672,13 @@ class CartScreenProvider extends ChangeNotifier {
   /// Returns the first cart attribute ID (for increase/decrease API calls) for the given product.
   int? getProductFirstCartAttributeId(int productId, {int? attributeId}) {
     if (userCartModel == null || productId <= 0) return null;
+    final bool hasAttrFilter = attributeId != null && attributeId > 0;
     for (var catLists in userCartModel!.data.values) {
       for (var group in catLists) {
         for (var prod in group) {
           if (prod.productid == productId) {
             for (var attr in prod.attributeData) {
-              if (attributeId == null ||
-                  attr.attributeid == attributeId ||
-                  attr.productattributeid == attributeId) {
+              if (!hasAttrFilter || attr.productattributeid == attributeId) {
                 if (attr.attributeid != null && attr.attributeid! > 0) {
                   return attr.attributeid;
                 }
@@ -694,8 +692,22 @@ class CartScreenProvider extends ChangeNotifier {
   }
 
   final Set<String> _addingProductIds = {};
-  bool isProductAdding(dynamic productId) =>
-      _addingProductIds.contains(productId.toString());
+  String _addingKey(dynamic productId, {String? attributeId}) {
+    final cleanAttr = attributeId?.trim() ?? '';
+    return (cleanAttr.isNotEmpty && cleanAttr != '0')
+        ? '${productId}_$cleanAttr'
+        : productId.toString();
+  }
+
+  bool isProductAdding(dynamic productId, {String? attributeId}) {
+    final cleanAttr = attributeId?.trim() ?? '';
+    if (cleanAttr.isNotEmpty && cleanAttr != '0') {
+      return _addingProductIds.contains(_addingKey(productId, attributeId: cleanAttr));
+    }
+    final prefix = '${productId}_';
+    return _addingProductIds.contains(productId.toString()) ||
+        _addingProductIds.any((k) => k.startsWith(prefix));
+  }
 
   Future<bool> quickAddToCart({
     required BuildContext context,
@@ -704,7 +716,8 @@ class CartScreenProvider extends ChangeNotifier {
     String? attributeId,
     bool replaceCart = false,
   }) async {
-    _addingProductIds.add(productId.toString());
+    final addingKey = _addingKey(productId, attributeId: attributeId);
+    _addingProductIds.add(addingKey);
     notifyListeners();
     try {
       List attrs = [];
@@ -741,7 +754,16 @@ class CartScreenProvider extends ChangeNotifier {
         }
       }
 
-      if (attrs.isEmpty) return false;
+      if (attrs.isEmpty) {
+        if (context.mounted) {
+          Utils.commonSnackBar(
+            context,
+            height: MediaQuery.of(context).size.height,
+            message: "No pack size available for this product",
+          );
+        }
+        return false;
+      }
 
       final res = await CreatorApiServices.addToCartDetails(
         context,
@@ -772,11 +794,17 @@ class CartScreenProvider extends ChangeNotifier {
             replaceCart: true,
           );
         }
+      } else if (res != null && res.code != 100 && context.mounted) {
+        Utils.commonSnackBar(
+          context,
+          height: MediaQuery.of(context).size.height,
+          message: res.msg?.isNotEmpty == true ? res.msg! : "Could not add item to cart",
+        );
       }
     } catch (e) {
       log("quickAddToCart error: $e");
     } finally {
-      _addingProductIds.remove(productId.toString());
+      _addingProductIds.remove(addingKey);
       notifyListeners();
     }
     return false;
@@ -1072,8 +1100,6 @@ class CartScreenProvider extends ChangeNotifier {
         );
         if (orderModel != null && orderModel!.code == 100) {
           loadingorder = false;
-          Utils.commonSnackBar(context,
-              height: height, message: orderModel!.msg.toString());
           notifyListeners();
         } else {
           loadingorder = false;

@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import '../res/asset_image.dart';
 import '../utils.dart';
 
@@ -40,20 +41,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   final CarouselSliderController _heroCarouselController = CarouselSliderController();
   final CarouselSliderController _adSlider1Controller = CarouselSliderController();
-  final CarouselSliderController _adSlider2Controller = CarouselSliderController();
   Timer? _heroBannerTimer;
   Timer? _adSliderTimer;
 
   int _heroSliderIndex = 0;
   int _adSlider1Index = 0;
-  int _adSlider2Index = 0;
 
   final Set<int> _addedProductIds = {};
+  final Map<String, HomeProductSizeVariant> _selectedHomeVariants = {};
   int _selectedTier1Tab = 0;
   final ValueNotifier<bool> _showGoToTopNotifier = ValueNotifier<bool>(false);
   bool _isSwiggyCardView = true;
   bool _freeCashClaimed = false;
-  String _activeQuickFilter = 'All';
 
   int _hintIndex = 0;
   Timer? _hintTimer;
@@ -89,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       cartProv.userCart(context: context);
       homeProv.stateDropDown(context: context);
       homeProv.adminAppPages(context: context);
+      NotificationServices().init(context).catchError((_) {});
     });
   }
 
@@ -170,16 +170,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           }
                           return false;
                         },
-                        child: RefreshIndicator(
-                          color: AppColors.primaryColor,
-                          onRefresh: () async {
-                            await provider.refreshHomeScreen(context);
-                            if (context.mounted) {
-                              await Provider.of<CartScreenProvider>(context, listen: false)
-                                  .userCart(context: context, isSilent: true);
-                            }
-                          },
-                          child: CustomScrollView(
+                        child: ColoredBox(
+                          color: AppColors.whiteColor,
+                          child: SafeArea(
+                            bottom: false,
+                            child: RefreshIndicator(
+                              color: AppColors.primaryColor,
+                              onRefresh: () async {
+                                await provider.refreshHomeScreen(context);
+                                if (context.mounted) {
+                                  await Provider.of<CartScreenProvider>(context, listen: false)
+                                      .userCart(context: context, isSilent: true);
+                                }
+                              },
+                              child: Container(
+                                color: const Color(0xffF8F9FA),
+                                child: CustomScrollView(
                             controller: _scrollController,
                             physics: const AlwaysScrollableScrollPhysics(
                               parent: BouncingScrollPhysics(),
@@ -206,10 +212,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       _buildTopHeader(context, provider, height, width),
                                       _buildModernSearchBar(context, provider, height, width),
                                       _buildHeroBannerSlider(context, provider, height, width),
-                                      const SizedBox(height: 6),
+                                      const SizedBox(height: 4),
                                       // "What's on your mind?" Section Title
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                        padding: const EdgeInsets.only(left: 14, right: 14, top: 6, bottom: 2),
                                         color: AppColors.whiteColor,
                                         child: Row(
                                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -262,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 SliverAppBar(
                                   pinned: true,
                                   floating: false,
-                                  primary: true,
+                                  primary: false,
                                   automaticallyImplyLeading: false,
                                   backgroundColor: Colors.white,
                                   surfaceTintColor: Colors.transparent,
@@ -270,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   shadowColor: Colors.black.withOpacity(0.08),
                                   toolbarHeight: 0,
                                   bottom: PreferredSize(
-                                    preferredSize: const Size.fromHeight(102),
+                                    preferredSize: const Size.fromHeight(90),
                                     child: _buildStickyBarContent(
                                       categories: provider.homeScreenModel?.data?.maincategory ?? [],
                                       selectedId: provider.selectedMainCategoryId,
@@ -292,6 +298,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       _buildCategoryFilteredSection(context, provider, height, width),
+                                      _buildBelowTopProductsAdSlider(context, provider, width),
                                       if (provider.selectedMainCategoryId == 0) ...[
                                         if (provider.categoryCarousels.isNotEmpty)
                                           _buildCategoryCarousel(
@@ -301,24 +308,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                             width: width,
                                             shelfIndex: 0,
                                           ),
-                                        _buildAdSlider(
-                                          context: context,
-                                          controller: _adSlider1Controller,
-                                          items: provider.advertisement ?? [],
-                                          currentIndex: _adSlider1Index,
-                                          onPageChanged: (idx) => setState(() => _adSlider1Index = idx),
-                                          height: height,
-                                          width: width,
-                                          title: "Bulk Factory Deals",
-                                          backgroundGradient: const LinearGradient(
-                                            colors: [Color(0xFFFFF7ED), Color(0xFFFFEDD5), Color(0xFFFEE2E2)],
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          ),
-                                          borderColor: const Color(0xFFFED7AA),
-                                          accentColor: const Color(0xFFEA580C),
-                                          badgeText: "FACTORY DIRECT • 20% OFF",
-                                        ),
                                         if (provider.categoryCarousels.length > 1)
                                           _buildCategoryCarousel(
                                             context: context,
@@ -335,25 +324,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                             width: width,
                                             shelfIndex: 2,
                                           ),
-                                        if ((provider.advertisement?.length ?? 0) > 1)
-                                          _buildAdSlider(
-                                            context: context,
-                                            controller: _adSlider2Controller,
-                                            items: (provider.advertisement ?? []).reversed.toList(),
-                                            currentIndex: _adSlider2Index,
-                                            onPageChanged: (idx) => setState(() => _adSlider2Index = idx),
-                                            height: height,
-                                            width: width,
-                                            title: "Commercial Specials",
-                                            backgroundGradient: const LinearGradient(
-                                              colors: [Color(0xFFFEFCE8), Color(0xFFFEF9C3), Color(0xFFFEF08A)],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            ),
-                                            borderColor: const Color(0xFFFDE047),
-                                            accentColor: const Color(0xFFCA8A04),
-                                            badgeText: "CONTRACTOR BULK DEALS",
-                                          ),
                                         if (provider.categoryCarousels.length > 3)
                                           _buildCategoryCarousel(
                                             context: context,
@@ -369,6 +339,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                               ],
                             ],
+                          ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -392,8 +365,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Widget _buildTopHeader(
       BuildContext context, HomeScreenProvider provider, double height, double width) {
     return Container(
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 6,
+      padding: const EdgeInsets.only(
+        top: 6,
         left: 14,
         right: 14,
         bottom: 6,
@@ -837,269 +810,178 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  // 2c. Swiggy-Style Quick Filter Chips Row (Filter, Sort By, 99 Store, Bolt 15 min, Factory Direct)
-  Widget _buildQuickFilterChipsRow(BuildContext context, HomeScreenProvider provider) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: [
-            _buildQuickFilterChip(
-              icon: Icons.tune_rounded,
-              label: "Filter",
-              hasDropdown: false,
-              isSelected: _activeQuickFilter == 'Filter',
-              onTap: () {
-                setState(() {
-                  _activeQuickFilter = _activeQuickFilter == 'Filter' ? 'All' : 'Filter';
-                });
-              },
-            ),
-            const SizedBox(width: 8),
-            _buildQuickFilterChip(
-              icon: null,
-              label: "Sort By",
-              hasDropdown: true,
-              isSelected: _activeQuickFilter.startsWith('Sort:'),
-              onTap: () {
-                _showSortBottomSheet(context, provider);
-              },
-            ),
-            const SizedBox(width: 8),
-            _buildQuickFilterChip(
-              icon: Icons.storefront_rounded,
-              label: "99 Factory",
-              hasDropdown: false,
-              badge: "HOT",
-              badgeColor: const Color(0xFFEA580C),
-              isSelected: _activeQuickFilter == '99 Factory',
-              onTap: () {
-                setState(() {
-                  _activeQuickFilter = _activeQuickFilter == '99 Factory' ? 'All' : '99 Factory';
-                });
-              },
-            ),
-            const SizedBox(width: 8),
-            _buildQuickFilterChip(
-              icon: Icons.bolt_rounded,
-              iconColor: const Color(0xFFEA580C),
-              label: "Bolt 15 min",
-              hasDropdown: false,
-              isSelected: _activeQuickFilter == 'Bolt',
-              onTap: () {
-                setState(() {
-                  _activeQuickFilter = _activeQuickFilter == 'Bolt' ? 'All' : 'Bolt';
-                });
-              },
-            ),
-            const SizedBox(width: 8),
-            _buildQuickFilterChip(
-              icon: Icons.verified_rounded,
-              iconColor: const Color(0xFF16A34A),
-              label: "Factory Direct",
-              hasDropdown: false,
-              isSelected: _activeQuickFilter == 'Factory Direct',
-              onTap: () {
-                setState(() {
-                  _activeQuickFilter = _activeQuickFilter == 'Factory Direct' ? 'All' : 'Factory Direct';
-                });
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  // 3. Blinkit / Swiggy Hero Banner Slider
+  void _handleBannerTap(
+      BuildContext context, HomeScreenProvider provider, HomeBanner banner) {
+    final String rawLink = (banner.ctaLink ?? '').trim();
+    String type = (banner.targetType ?? '').trim().toLowerCase();
+    int targetId = banner.targetId ?? 0;
 
-  Widget _buildQuickFilterChip({
-    IconData? icon,
-    Color? iconColor,
-    required String label,
-    required bool hasDropdown,
-    String? badge,
-    Color? badgeColor,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFFF7ED) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? const Color(0xFFEA580C) : const Color(0xFFE5E7EB),
-            width: isSelected ? 1.5 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14, color: iconColor ?? (isSelected ? const Color(0xFFEA580C) : const Color(0xFF4B5563))),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? const Color(0xFFEA580C) : const Color(0xFF374151),
-              ),
-            ),
-            if (hasDropdown) ...[
-              const SizedBox(width: 3),
-              const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: Color(0xFF6B7280)),
-            ],
-            if (badge != null) ...[
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(
-                  color: badgeColor ?? const Color(0xFFEA580C),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  badge,
-                  style: GoogleFonts.poppins(
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showSortBottomSheet(BuildContext context, HomeScreenProvider provider) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  "Sort Products By",
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1F2937),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  leading: const Icon(Icons.star_rounded, color: Color(0xFFEA580C)),
-                  title: Text("Relevance (Default)", style: GoogleFonts.poppins(fontSize: 14)),
-                  onTap: () {
-                    setState(() => _activeQuickFilter = 'Sort: Relevance');
-                    Navigator.pop(context);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.arrow_upward_rounded, color: Color(0xFF16A34A)),
-                  title: Text("Price: Low to High", style: GoogleFonts.poppins(fontSize: 14)),
-                  onTap: () {
-                    setState(() => _activeQuickFilter = 'Sort: Price Low');
-                    Navigator.pop(context);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.arrow_downward_rounded, color: Color(0xFFDC2626)),
-                  title: Text("Price: High to Low", style: GoogleFonts.poppins(fontSize: 14)),
-                  onTap: () {
-                    setState(() => _activeQuickFilter = 'Sort: Price High');
-                    Navigator.pop(context);
-                  },
-                ),
-              ],
+    if (rawLink.isNotEmpty) {
+      final Uri? uri = Uri.tryParse(rawLink);
+      if (uri != null &&
+          (uri.scheme == 'http' || uri.scheme == 'https')) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => _BannerExternalLinkScreen(
+              url: rawLink,
+              title: (banner.title ?? '').trim().isNotEmpty
+                  ? banner.title!.trim()
+                  : 'Featured Offer',
             ),
           ),
         );
-      },
-    );
+        return;
+      }
+      if (uri != null && uri.scheme == 'apnifactory') {
+        type = uri.host.toLowerCase();
+        if (uri.pathSegments.isNotEmpty) {
+          targetId = int.tryParse(uri.pathSegments.first) ?? targetId;
+        }
+      }
+    }
+
+    if (targetId <= 0 && (banner.companyId ?? 0) > 0) {
+      type = 'company';
+      targetId = banner.companyId!;
+    }
+
+    if (targetId <= 0) return;
+
+    switch (type) {
+      case 'company':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BrandPageScreen(cmpid: targetId, cid: 0),
+          ),
+        );
+        break;
+      case 'main_category':
+      case 'main-category':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CategoryScreen(mid: targetId),
+          ),
+        );
+        break;
+      case 'category':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CompanyPageScreen(cid: targetId),
+          ),
+        );
+        break;
+      case 'brand':
+        final matchingBrand = provider.brands
+            .cast<HomeBrand?>()
+            .firstWhere((b) => b?.id == targetId, orElse: () => null);
+        final int cmpId = matchingBrand?.companyId ?? (banner.companyId ?? 0);
+        if (cmpId > 0) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => BrandPageScreen(
+                cmpid: cmpId,
+                cid: matchingBrand?.categoryId ?? 0,
+              ),
+            ),
+          );
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ProductCategoryPageScreen(bid: targetId, cid: 0),
+            ),
+          );
+        }
+        break;
+      case 'product':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DescriptionPageScreen(
+              productId: targetId,
+              colorId: '0',
+            ),
+          ),
+        );
+        break;
+      default:
+        break;
+    }
   }
 
-  // 3. Blinkit / Swiggy Hero Banner Slider
   Widget _buildHeroBannerSlider(
       BuildContext context, HomeScreenProvider provider, double height, double width) {
-    final banners = provider.slider ?? [];
+    final banners = provider.topBanners;
     if (banners.isEmpty) return const SizedBox.shrink();
+
+    // 1200 x 500 px proportional banner height
+    final double cardWidth = (width - 24) * 0.94;
+    final double heroHeight = (cardWidth * (500 / 1200)).clamp(145.0, 215.0);
 
     return Column(
       children: [
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         CarouselSlider(
           carouselController: _heroCarouselController,
-          items: banners.map((item) {
+          items: banners.map((banner) {
+            final bool clickable = banner.isClickable;
             return ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.blackColor.withOpacity(0.08),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: const Color(0xFFF3F4F6),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.blackColor.withOpacity(0.08),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Image.network(
-                  AppAssetImage.buildStorageImageUrl(item),
-                  fit: BoxFit.contain,
-                  width: double.infinity,
-                  cacheWidth: 650,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    color: const Color(0xffEEEEEE),
-                    child: const Center(
-                      child: Icon(Icons.image_outlined, size: 40, color: AppColors.greyColor),
+                    child: Image.network(
+                      AppAssetImage.buildStorageImageUrl(banner.image ?? ''),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      cacheWidth: 900,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: const Color(0xffEEEEEE),
+                        child: const Center(
+                          child: Icon(Icons.image_outlined,
+                              size: 40, color: AppColors.greyColor),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (clickable)
+                    Positioned.fill(
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => _handleBannerTap(context, provider, banner),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             );
           }).toList(),
           options: CarouselOptions(
-            height: 215,
-            viewportFraction: 0.90,
+            height: heroHeight,
+            viewportFraction: 0.92,
             enlargeCenterPage: true,
-            enlargeFactor: 0.16,
-            autoPlay: true,
+            enlargeFactor: 0.14,
+            autoPlay: banners.length > 1,
             autoPlayInterval: const Duration(seconds: 4),
             autoPlayAnimationDuration: const Duration(milliseconds: 650),
             autoPlayCurve: Curves.easeInOut,
@@ -1110,7 +992,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             },
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: banners.asMap().entries.map((entry) {
@@ -1129,6 +1011,173 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           }).toList(),
         ),
       ],
+    );
+  }
+
+  Widget _buildBelowTopProductsAdSlider(
+      BuildContext context, HomeScreenProvider provider, double width) {
+    final banners = provider.midBanners;
+    if (banners.isEmpty) return const SizedBox.shrink();
+
+    // 1200 x 360 px proportional advertisement banner height
+    final double cardWidth = (width - 20) * 0.94;
+    final double adHeight = (cardWidth * (360 / 1200)).clamp(112.0, 165.0);
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFF5F5), Color(0xFFFFEDD5)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+            color: AppColors.primaryColor.withOpacity(0.24), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryColor.withOpacity(0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryColor.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.campaign_rounded,
+                        color: AppColors.primaryColor,
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      "Featured Factory Offers",
+                      style: GoogleFonts.poppins(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.secondaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryColor,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    "SPONSORED",
+                    style: GoogleFonts.poppins(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          CarouselSlider(
+            carouselController: _adSlider1Controller,
+            items: banners.map((banner) {
+              final bool clickable = banner.isClickable;
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        color: Colors.white,
+                      ),
+                      child: Image.network(
+                        AppAssetImage.buildStorageImageUrl(
+                            banner.image ?? ''),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        cacheWidth: 900,
+                        errorBuilder: (context, error, stackTrace) =>
+                            Container(
+                          color: const Color(0xffEEEEEE),
+                          child: const Center(
+                            child: Icon(Icons.broken_image_outlined,
+                                color: AppColors.greyColor),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (clickable)
+                      Positioned.fill(
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () =>
+                                _handleBannerTap(context, provider, banner),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }).toList(),
+            options: CarouselOptions(
+              height: adHeight,
+              viewportFraction: 0.92,
+              enlargeCenterPage: true,
+              enlargeFactor: 0.12,
+              autoPlay: banners.length > 1,
+              autoPlayInterval: const Duration(seconds: 4),
+              autoPlayAnimationDuration: const Duration(milliseconds: 650),
+              autoPlayCurve: Curves.easeInOut,
+              onPageChanged: (index, reason) {
+                setState(() => _adSlider1Index = index);
+              },
+            ),
+          ),
+          if (banners.length > 1) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: banners.asMap().entries.map((entry) {
+                final bool isActive = _adSlider1Index == entry.key;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  width: isActive ? 18 : 5,
+                  height: 5,
+                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(3),
+                    color: isActive
+                        ? AppColors.primaryColor
+                        : AppColors.primaryColor.withOpacity(0.28),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -1196,166 +1245,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       'badgeText': Color(0xFF7E22CE),
     },
   ];
-
-  // 4. Interleaved Mid-Page Advertisement Slider (Blinkit style with rich warm gradient card)
-  Widget _buildAdSlider({
-    required BuildContext context,
-    required List items,
-    required int currentIndex,
-    required Function(int) onPageChanged,
-    required double height,
-    required double width,
-    required String title,
-    Gradient? backgroundGradient,
-    Color? borderColor,
-    Color? accentColor,
-    String? badgeText,
-    CarouselSliderController? controller,
-  }) {
-    if (items.isEmpty) return const SizedBox.shrink();
-
-    final Gradient gradient = backgroundGradient ??
-        const LinearGradient(
-          colors: [Color(0xFFFFF7ED), Color(0xFFFFEDD5), Color(0xFFFEE2E2)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-    final Color border = borderColor ?? const Color(0xFFFED7AA);
-    final Color accent = accentColor ?? const Color(0xFFEA580C);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: border, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withOpacity(0.08),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: accent.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        Icons.local_offer_rounded,
-                        color: accent,
-                        size: 16,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      title,
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.secondaryColor,
-                      ),
-                    ),
-                  ],
-                ),
-                if (badgeText != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      badgeText,
-                      style: GoogleFonts.poppins(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          CarouselSlider(
-            carouselController: controller,
-            items: items.map((item) {
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.blackColor.withOpacity(0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Image.network(
-                    AppAssetImage.buildStorageImageUrl(item),
-                    fit: BoxFit.contain,
-                    width: double.infinity,
-                    cacheWidth: 650,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: const Color(0xffEEEEEE),
-                      child: const Center(
-                        child: Icon(Icons.broken_image_outlined, color: AppColors.greyColor),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-            options: CarouselOptions(
-              height: 125,
-              viewportFraction: 0.90,
-              enlargeCenterPage: true,
-              enlargeFactor: 0.14,
-              autoPlay: true,
-            autoPlayInterval: const Duration(seconds: 4),
-            autoPlayAnimationDuration: const Duration(milliseconds: 650),
-            autoPlayCurve: Curves.easeInOut,
-              onPageChanged: (index, reason) => onPageChanged(index),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: items.asMap().entries.map((entry) {
-              final bool isActive = currentIndex == entry.key;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                width: isActive ? 18 : 5,
-                height: 5,
-                margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(3),
-                  color: isActive ? accent : accent.withOpacity(0.3),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
 
   // 5. Categorized Product Carousel (Blinkit style horizontal shelf with distinct warm theme)
   Widget _buildCategoryCarousel({
@@ -1488,9 +1377,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   // 6. Modern Blinkit / Swiggy Product Card
   Widget _buildBlinkitProductCard(BuildContext context, HomeProduct product,
       {bool isGrid = false}) {
-    final num? oldPrice = product.oldprice;
-    final num? currentPrice = product.price;
-    final bool hasDiscount = (oldPrice != null && currentPrice != null && oldPrice > currentPrice);
+    final String itemKey = '${product.id ?? 0}_${product.colorId ?? "0"}';
+    final List<HomeProductSizeVariant> variants = product.attributes;
+    final HomeProductSizeVariant? activeVariant =
+        _selectedHomeVariants[itemKey] ??
+            (variants.isNotEmpty ? variants.first : null);
+
+    final num? oldPrice = activeVariant?.oldPrice ?? product.oldprice;
+    final num? currentPrice = activeVariant?.price ?? product.price;
+    final int? effectiveAttributeId =
+        activeVariant?.attributeId ?? product.attributeId;
+    final String displayPackSize =
+        (activeVariant?.packSize ?? product.packSize ?? '').trim();
+    final String shadeHex = (product.colorHex ?? '').trim();
+    final String shadeImg = (product.hexcodeImage ?? '').trim();
+    final bool hasShadeSwatch =
+        shadeHex.startsWith('#') || shadeImg.isNotEmpty;
+
+    final bool hasDiscount =
+        (oldPrice != null && currentPrice != null && oldPrice > currentPrice);
     final int discountPercent = hasDiscount
         ? (((oldPrice - currentPrice) / oldPrice) * 100).round()
         : 0;
@@ -1549,7 +1454,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 Consumer<CartScreenProvider>(
                   builder: (context, cProv, _) {
-                    final int cQty = cProv.getProductCartQty(product.id ?? 0);
+                    final int cQty = cProv.getProductAttributeCartQty(
+                      product.id ?? 0,
+                      attributeId: effectiveAttributeId,
+                    );
                     if (cQty > 0) {
                       return Positioned(
                         top: 6,
@@ -1614,6 +1522,43 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     return const SizedBox.shrink();
                   },
                 ),
+                // Bigger Square Shade Swatch on bottom-left of image when available
+                if (hasShadeSwatch)
+                  Positioned(
+                    bottom: 6,
+                    left: 6,
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      padding: const EdgeInsets.all(1.5),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: const Color(0xFF9CA3AF),
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.16),
+                            blurRadius: 3,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3.5),
+                        child: shadeHex.startsWith('#')
+                            ? Container(color: _parseHexColor(shadeHex))
+                            : Image.network(
+                                AppAssetImage.buildStorageImageUrl(shadeImg),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                      ),
+                    ),
+                  ),
                 // Interactive Wishlist Heart Button (Completely decoupled from image click)
                 Positioned(
                   top: 6,
@@ -1685,7 +1630,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           Expanded(
             flex: 4,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1710,36 +1655,89 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 1.5),
+                        const SizedBox(height: 1),
                         Text(
-                          product.name ?? product.brandName ?? "Factory Product",
+                          formatCompanyLocation(product.companyCity, product.companyState),
                           style: GoogleFonts.poppins(
-                            fontSize: 9.5,
+                            fontSize: 8.5,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF4B5563),
-                            height: 1.15,
+                            color: const Color(0xFF6B7280),
+                            height: 1.1,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (product.packSize != null && product.packSize!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3F4F6),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: const Color(0xFFE5E7EB)),
-                            ),
-                            child: Text(
-                              product.packSize!,
-                              style: GoogleFonts.poppins(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF4B5563),
+                        const SizedBox(height: 1.5),
+                        Text(
+                          product.name ?? product.brandName ?? "Factory Product",
+                          softWrap: true,
+                          style: GoogleFonts.poppins(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF4B5563),
+                            height: 1.2,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (displayPackSize.isNotEmpty || variants.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          GestureDetector(
+                            onTap: variants.isNotEmpty
+                                ? () => _showHomeVariantPickerSheet(
+                                      context,
+                                      productName: product.name ??
+                                          product.brandName ??
+                                          'Select Pack Size',
+                                      itemKey: itemKey,
+                                      product: product,
+                                      variants: variants,
+                                      selectedAttributeId: effectiveAttributeId,
+                                    )
+                                : null,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: variants.isNotEmpty
+                                    ? AppColors.primaryColor.withOpacity(0.08)
+                                    : const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: variants.isNotEmpty
+                                      ? AppColors.primaryColor.withOpacity(0.28)
+                                      : const Color(0xFFE5E7EB),
+                                ),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      displayPackSize.isNotEmpty
+                                          ? displayPackSize
+                                          : '${variants.length} Sizes',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: variants.isNotEmpty
+                                            ? AppColors.primaryColor
+                                            : const Color(0xFF4B5563),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (variants.isNotEmpty) ...[
+                                    const SizedBox(width: 2),
+                                    const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 12,
+                                      color: AppColors.primaryColor,
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -1781,7 +1779,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       ),
                       const SizedBox(width: 4),
-                      _buildQuickAddButton(context, product),
+                      _buildQuickAddButton(
+                        context,
+                        product,
+                        overrideAttributeId: effectiveAttributeId,
+                      ),
                     ],
                   ),
                 ],
@@ -1794,13 +1796,162 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   // Quick Animated Add To Cart Button (No Screen Redirect, Swiggy Crisp Style)
-  Widget _buildQuickAddButton(BuildContext context, HomeProduct product) {
+  Widget _buildQuickAddButton(BuildContext context, HomeProduct product,
+      {int? overrideAttributeId}) {
+    final int? effectiveAttrId = overrideAttributeId ?? product.attributeId;
     return ProductCartStepperButton(
       productId: product.id ?? 0,
       brandId: product.brandId?.toString() ?? "1",
-      attributeId: product.attributeId?.toString(),
+      attributeId: effectiveAttrId?.toString(),
       isCompact: true,
     );
+  }
+
+  void _showHomeVariantPickerSheet(
+    BuildContext context, {
+    required String productName,
+    required String itemKey,
+    required HomeProduct product,
+    required List<HomeProductSizeVariant> variants,
+    required int? selectedAttributeId,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        productName,
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.secondaryColor,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => Navigator.pop(sheetCtx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.45,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: variants.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final v = variants[idx];
+                      final bool isSelected =
+                          v.attributeId == selectedAttributeId;
+                      final num vPrice = v.price ?? 0;
+                      final String label =
+                          (v.packSize ?? '').trim().isNotEmpty
+                              ? v.packSize!.trim()
+                              : 'Standard Pack';
+                      return InkWell(
+                        onTap: () {
+                          setState(() {
+                            _selectedHomeVariants[itemKey] = v;
+                          });
+                          Navigator.pop(sheetCtx);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.primaryColor.withOpacity(0.06)
+                                : const Color(0xFFFAFAFA),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.primaryColor
+                                  : const Color(0xFFE5E7EB),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      label,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.secondaryColor,
+                                      ),
+                                    ),
+                                    Text(
+                                      '₹${vPrice.toStringAsFixed(2)}',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              ProductCartStepperButton(
+                                productId: product.id ?? 0,
+                                brandId: product.brandId?.toString() ?? "1",
+                                attributeId: (v.attributeId != null &&
+                                        v.attributeId! > 0)
+                                    ? v.attributeId.toString()
+                                    : null,
+                                onAdded: () {
+                                  if (mounted) {
+                                    setState(() {
+                                      _selectedHomeVariants[itemKey] = v;
+                                    });
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Color _parseHexColor(String hex) {
+    try {
+      String clean = hex.replaceFirst('#', '').trim();
+      if (clean.length == 6) clean = 'FF$clean';
+      return Color(int.parse(clean, radix: 16));
+    } catch (_) {
+      return Colors.transparent;
+    }
   }
 
   // 6b. Swiggy-Style Horizontal Feed Card (tapping opens Company Storefront)
@@ -1925,19 +2076,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       }).toList();
     }
 
-    // Dynamic filtering based on Quick Filter Chips (99 Factory, Bolt, Factory Direct, Sort)
-    if (_activeQuickFilter == '99 Factory') {
-      tierFiltered = tierFiltered.where((p) => (p.price?.toDouble() ?? 0.0) <= 999).toList();
-    } else if (_activeQuickFilter == 'Bolt') {
-      tierFiltered = tierFiltered.where((p) => p.name != null && p.name!.isNotEmpty).toList();
-    } else if (_activeQuickFilter == 'Factory Direct') {
-      tierFiltered = tierFiltered.where((p) => p.brandId != null).toList();
-    } else if (_activeQuickFilter == 'Sort: Price Low') {
-      tierFiltered.sort((a, b) => (a.price ?? 0).compareTo(b.price ?? 0));
-    } else if (_activeQuickFilter == 'Sort: Price High') {
-      tierFiltered.sort((a, b) => (b.price ?? 0).compareTo(a.price ?? 0));
-    }
-
     final productsToShow = tierFiltered.isNotEmpty ? tierFiltered : baseProducts.take(12).toList();
 
     // Filter related subcategories for this category
@@ -1955,10 +2093,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Swiggy Quick Filter Chips Row (Filter, Sort By, 99 Store, Bolt 15 min, Factory Direct)
-          _buildQuickFilterChipsRow(context, provider),
-
-          // 1b. Swiggy "Top Offers" Horizontal Portrait Company Cards with Photos
+          // 1. Swiggy "Top Offers" Horizontal Portrait Company Cards with Photos
           if (allCompanies.isNotEmpty) ...[
             const SizedBox(height: 2),
             Row(
@@ -2397,7 +2532,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         Text(
-                                          comp.city != null ? "${comp.city}, ${comp.state ?? ''}" : "Verified Seller",
+                                          formatCompanyLocation(comp.city, comp.state),
                                           style: GoogleFonts.poppins(
                                             fontSize: 9,
                                             color: AppColors.lightText,
@@ -2512,16 +2647,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         Container(
                           height: 64,
                           width: 64,
+                          padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: AppColors.whiteColor,
                             border: Border.all(
-                              color: const Color(0xffE5E7EB),
-                              width: 1.5,
+                              color: AppColors.primaryColor,
+                              width: 1.8,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.blackColor.withOpacity(0.05),
+                                color: AppColors.primaryColor.withOpacity(0.14),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
                               ),
@@ -3204,7 +3340,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     required ValueChanged<int> onSelectCategory,
   }) {
     return Container(
-      height: 102,
+      height: 90,
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(
@@ -3212,7 +3348,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ),
       ),
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         itemCount: categories.length + 1,
@@ -3233,6 +3369,69 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _BannerExternalLinkScreen extends StatefulWidget {
+  final String url;
+  final String title;
+
+  const _BannerExternalLinkScreen({
+    required this.url,
+    required this.title,
+  });
+
+  @override
+  State<_BannerExternalLinkScreen> createState() =>
+      _BannerExternalLinkScreenState();
+}
+
+class _BannerExternalLinkScreenState extends State<_BannerExternalLinkScreen> {
+  late final WebViewController _controller;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (_) {
+            if (mounted) {
+              setState(() => _isLoading = false);
+            }
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(widget.url));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.secondaryColor,
+        elevation: 0.5,
+        title: Text(
+          widget.title,
+          style: GoogleFonts.poppins(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      body: Stack(
+        children: [
+          WebViewWidget(controller: _controller),
+          if (_isLoading)
+            const Center(
+              child: CircularProgressIndicator(color: AppColors.primaryColor),
+            ),
+        ],
       ),
     );
   }

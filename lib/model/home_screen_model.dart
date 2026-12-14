@@ -25,8 +25,87 @@ class HomescreenModel {
   }
 }
 
+class HomeBanner {
+  int? id;
+  String? title;
+  String? image;
+  String? placement;
+  String? recommendedSize;
+  String? targetType;
+  int? targetId;
+  String? targetLabel;
+  String? ctaLink;
+  String? ctaText;
+  int? companyId;
+  int? sequence;
+  String? startsAt;
+  String? endsAt;
+
+  HomeBanner({
+    this.id,
+    this.title,
+    this.image,
+    this.placement,
+    this.recommendedSize,
+    this.targetType,
+    this.targetId,
+    this.targetLabel,
+    this.ctaLink,
+    this.ctaText,
+    this.companyId,
+    this.sequence,
+    this.startsAt,
+    this.endsAt,
+  });
+
+  bool get isClickable =>
+      (ctaLink ?? '').trim().isNotEmpty ||
+      ((targetType ?? '').trim().isNotEmpty &&
+          targetType != 'none' &&
+          (targetId ?? 0) > 0) ||
+      (companyId ?? 0) > 0;
+
+  HomeBanner.fromJson(Map<String, dynamic> json) {
+    id = int.tryParse('${json['id'] ?? ''}');
+    title = json['title']?.toString();
+    image = json['image']?.toString();
+    placement = json['placement']?.toString();
+    recommendedSize = json['recommended_size']?.toString();
+    targetType = json['target_type']?.toString();
+    targetId = int.tryParse('${json['target_id'] ?? ''}');
+    targetLabel = json['target_label']?.toString();
+    ctaLink = json['cta_link']?.toString();
+    ctaText = json['cta_text']?.toString();
+    companyId = int.tryParse('${json['company_id'] ?? ''}');
+    sequence = int.tryParse('${json['sequence'] ?? ''}');
+    startsAt = json['starts_at']?.toString();
+    endsAt = json['ends_at']?.toString();
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'image': image,
+      'placement': placement,
+      'recommended_size': recommendedSize,
+      'target_type': targetType,
+      'target_id': targetId,
+      'target_label': targetLabel,
+      'cta_link': ctaLink,
+      'cta_text': ctaText,
+      'company_id': companyId,
+      'sequence': sequence,
+      'starts_at': startsAt,
+      'ends_at': endsAt,
+    };
+  }
+}
+
 class Data {
   List<String>? slider;
+  List<HomeBanner>? topBanners;
+  List<HomeBanner>? midBanners;
   List<Maincategory>? maincategory;
   List<String>? advertisement;
   int? notification;
@@ -39,6 +118,8 @@ class Data {
 
   Data(
       {this.slider,
+      this.topBanners,
+      this.midBanners,
       this.maincategory,
       this.advertisement,
       this.notification,
@@ -52,6 +133,18 @@ class Data {
   Data.fromJson(Map<String, dynamic> json) {
     if (json['slider'] != null) {
       slider = json['slider'].cast<String>();
+    }
+    if (json['top_banners'] is List) {
+      topBanners = (json['top_banners'] as List)
+          .whereType<Map>()
+          .map((e) => HomeBanner.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    if (json['mid_banners'] is List) {
+      midBanners = (json['mid_banners'] as List)
+          .whereType<Map>()
+          .map((e) => HomeBanner.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
     }
     if (json['maincategory'] != null) {
       maincategory = <Maincategory>[];
@@ -130,6 +223,12 @@ class Data {
       data['more_products'] =
           this.moreProducts!.map((v) => v.toJson()).toList();
     }
+    if (this.topBanners != null) {
+      data['top_banners'] = this.topBanners!.map((v) => v.toJson()).toList();
+    }
+    if (this.midBanners != null) {
+      data['mid_banners'] = this.midBanners!.map((v) => v.toJson()).toList();
+    }
     return data;
   }
 }
@@ -166,6 +265,36 @@ class CategoryCarousel {
   }
 }
 
+class HomeProductSizeVariant {
+  int? attributeId;
+  String? packSize;
+  num? price;
+  num? oldPrice;
+
+  HomeProductSizeVariant({
+    this.attributeId,
+    this.packSize,
+    this.price,
+    this.oldPrice,
+  });
+
+  HomeProductSizeVariant.fromJson(Map<String, dynamic> json) {
+    attributeId = int.tryParse('${json['attribute_id'] ?? json['attributeid'] ?? ''}');
+    packSize = json['pack_size']?.toString();
+    price = num.tryParse('${json['price'] ?? ''}');
+    oldPrice = num.tryParse('${json['oldprice'] ?? ''}');
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'attribute_id': attributeId,
+      'pack_size': packSize,
+      'price': price,
+      'oldprice': oldPrice,
+    };
+  }
+}
+
 class HomeProduct {
   int? id;
   String? name;
@@ -177,13 +306,17 @@ class HomeProduct {
   int? companyId;
   String? companyName;
   String? companyCity;
+  String? companyState;
   String? companyPhoto;
   num? price;
   num? oldprice;
   String? colorId;
+  String? colorName;
   String? colorHex;
+  String? hexcodeImage;
   String? packSize;
   int? attributeId;
+  List<HomeProductSizeVariant> attributes = [];
 
   HomeProduct({
     this.id,
@@ -196,14 +329,18 @@ class HomeProduct {
     this.companyId,
     this.companyName,
     this.companyCity,
+    this.companyState,
     this.companyPhoto,
     this.price,
     this.oldprice,
     this.colorId,
+    this.colorName,
     this.colorHex,
+    this.hexcodeImage,
     this.packSize,
     this.attributeId,
-  });
+    List<HomeProductSizeVariant>? attributes,
+  }) : attributes = attributes ?? [];
 
   HomeProduct.fromJson(Map<String, dynamic> json) {
     id = int.tryParse('${json['id'] ?? json['product_id'] ?? json['pid'] ?? ''}');
@@ -216,13 +353,22 @@ class HomeProduct {
     companyId = int.tryParse('${json['company_id'] ?? ''}');
     companyName = json['company_name'];
     companyCity = json['company_city'];
+    companyState = json['company_state'];
     companyPhoto = json['company_photo'];
     price = num.tryParse('${json['price'] ?? ''}') ?? json['price'];
     oldprice = num.tryParse('${json['oldprice'] ?? ''}') ?? json['oldprice'];
     colorId = json['color_id']?.toString() ?? '0';
+    colorName = json['color']?.toString();
     colorHex = json['hexcode'] ?? json['hex_code'] ?? json['color_hex'] ?? json['color'];
+    hexcodeImage = json['hexcode_image']?.toString();
     packSize = json['pack_size'];
     attributeId = int.tryParse('${json['attribute_id'] ?? ''}');
+    if (json['attributes'] is List) {
+      attributes = (json['attributes'] as List)
+          .whereType<Map>()
+          .map((e) => HomeProductSizeVariant.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
   }
 
   Map<String, dynamic> toJson() {
@@ -237,13 +383,17 @@ class HomeProduct {
     data['company_id'] = companyId;
     data['company_name'] = companyName;
     data['company_city'] = companyCity;
+    data['company_state'] = companyState;
     data['company_photo'] = companyPhoto;
     data['price'] = price;
     data['oldprice'] = oldprice;
     data['color_id'] = colorId;
+    data['color'] = colorName;
     data['color_hex'] = colorHex;
+    data['hexcode_image'] = hexcodeImage;
     data['pack_size'] = packSize;
     data['attribute_id'] = attributeId;
+    data['attributes'] = attributes.map((v) => v.toJson()).toList();
     return data;
   }
 }

@@ -7,10 +7,12 @@ class LoginModel {
   LoginModel({this.status, this.code, this.msg, this.data});
 
   LoginModel.fromJson(Map<String, dynamic> json) {
-    status = json['status'];
-    code = json['code'];
-    msg = json['msg'];
-    data = json['data'] != null ? new Data.fromJson(json['data']) : null;
+    status = json['status'] == true || json['status']?.toString() == 'true';
+    code = int.tryParse('${json['code'] ?? ''}');
+    msg = json['msg']?.toString();
+    data = json['data'] is Map
+        ? Data.fromJson(Map<String, dynamic>.from(json['data']))
+        : null;
   }
 
   Map<String, dynamic> toJson() {
@@ -66,24 +68,24 @@ class Data {
       this.regby});
 
   Data.fromJson(Map<String, dynamic> json) {
-    id = json['id'];
-    name = json['name'];
-    email = json['email'];
-    mobile = json['mobile'];
-    lastlogin = json['lastlogin'];
-    password = json['password'];
-    type = json['type'];
-    status = json['status'];
-    rememberToken = json['remember_token'];
-    createdAt = json['created_at'];
-    updatedAt = json['updated_at'];
-    deviceid = json['deviceid'];
-    location = json['location'];
-    followers = json['followers'];
-    following = json['following'];
-    image = json['image'];
-    otp = json['otp'];
-    regby = json['regby'];
+    id = int.tryParse('${json['id'] ?? ''}');
+    name = json['name']?.toString();
+    email = json['email']?.toString();
+    mobile = json['mobile']?.toString();
+    lastlogin = json['lastlogin']?.toString();
+    password = json['password']?.toString();
+    type = json['type']?.toString();
+    status = json['status']?.toString();
+    rememberToken = json['remember_token']?.toString();
+    createdAt = json['created_at']?.toString();
+    updatedAt = json['updated_at']?.toString();
+    deviceid = json['deviceid']?.toString();
+    location = json['location']?.toString();
+    followers = int.tryParse('${json['followers'] ?? ''}');
+    following = int.tryParse('${json['following'] ?? json['followings'] ?? ''}');
+    image = json['image']?.toString();
+    otp = int.tryParse('${json['otp'] ?? ''}');
+    regby = json['regby']?.toString();
   }
 
   Map<String, dynamic> toJson() {

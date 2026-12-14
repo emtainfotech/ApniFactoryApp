@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
-import 'package:apni_factory/api_services/creator_api_services.dart';
+import 'package:apni_factory/api_services/api_client.dart';
+import 'package:apni_factory/api_services/api_end_point.dart';
 import 'package:apni_factory/main.dart';
 import 'package:apni_factory/screens/brand_notification_screen.dart';
 import 'package:apni_factory/screens/category_screen.dart';
@@ -16,6 +17,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -43,10 +45,18 @@ Future<Uint8List?> _downloadNotificationImageBytes(String url) async {
 // Top-level Background Message Handler (Runs when app is killed/offline/background)
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp();
+    }
+  } catch (_) {}
+
   log("📩 Background FCM Message Received: ${message.messageId} | Data: ${message.data}");
 
   final FlutterLocalNotificationsPlugin localPlugin = FlutterLocalNotificationsPlugin();
+  const AndroidInitializationSettings androidInit =
+      AndroidInitializationSettings("@mipmap/ic_launcher");
+  await localPlugin.initialize(const InitializationSettings(android: androidInit));
 
   const AndroidNotificationChannel channel = AndroidNotificationChannel(
     "high_importance_channel",
@@ -54,19 +64,25 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     description: "This channel is used for important notification",
     importance: Importance.max,
     playSound: true,
+    enableVibration: true,
   );
 
   await localPlugin
       .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
       ?.createNotificationChannel(channel);
 
-  String? title = message.notification?.title ?? message.data['title'];
-  String? body = message.notification?.body ?? message.data['body'] ?? message.data['msg'];
-  String? imageUrl = message.notification?.android?.imageUrl ??
-      message.data['image'] ??
-      message.data['banner'];
+  // If FCM already included a system notification payload, Android's native
+  // FirebaseMessagingService automatically renders it in the mobile Notification Center
+  // (even when the app is closed). Only render a local notification here for data-only pushes.
+  if (message.notification != null) {
+    return;
+  }
 
-  if (title != null || body != null) {
+  String? title = message.data['title']?.toString();
+  String? body = (message.data['body'] ?? message.data['msg'])?.toString();
+  String? imageUrl = (message.data['image'] ?? message.data['banner'])?.toString();
+
+  if ((title != null && title.isNotEmpty) || (body != null && body.isNotEmpty)) {
     BigPictureStyleInformation? bigPictureStyle;
     if (imageUrl != null && imageUrl.isNotEmpty && imageUrl.startsWith('http')) {
       final bytes = await _downloadNotificationImageBytes(imageUrl);
@@ -90,6 +106,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       styleInformation: bigPictureStyle,
       icon: '@mipmap/ic_launcher',
       playSound: true,
+      enableVibration: true,
     );
 
     await localPlugin.show(
@@ -103,27 +120,58 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 }
 
 class NotificationServices {
+  static final NotificationServices _instance = NotificationServices._internal();
+  factory NotificationServices() => _instance;
+  NotificationServices._internal();
+
+  bool _listenersInitialized = false;
+
   FirebaseMessaging? get _messaging =>
       Firebase.apps.isEmpty ? null : FirebaseMessaging.instance;
 
   final FlutterLocalNotificationsPlugin _localNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
-  final AndroidNotificationChannel channel = const AndroidNotificationChannel(
+  static const AndroidNotificationChannel channel = AndroidNotificationChannel(
     "high_importance_channel",
     "High Importance Notification",
     description: "This channel is used for important notification",
     importance: Importance.max,
     playSound: true,
+    enableVibration: true,
   );
 
+  static const MethodChannel _bgNotifChannel =
+      MethodChannel('com.app.apnifactory/bg_notif');
+
+  static Future<void> scheduleBackgroundSync() async {
+    try {
+      await _bgNotifChannel.invokeMethod('scheduleSync');
+    } catch (_) {}
+  }
+
+  static Future<void> markBgSeenUpTo(int maxId) async {
+    try {
+      await _bgNotifChannel.invokeMethod('markSeenUpTo', {'maxId': maxId});
+    } catch (_) {}
+  }
+
+  static Future<void> ensureChannelCreated() async {
+    final FlutterLocalNotificationsPlugin plugin = FlutterLocalNotificationsPlugin();
+    await plugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+  }
+
   Future<void> init(BuildContext context) async {
+    await scheduleBackgroundSync();
     if (_messaging == null) {
       return;
     }
     await requestNotificationPermission();
     await firebaseInit();
     await setupInteractedMessage();
+    await syncFcmToken();
     if (context.mounted) {
       isTokenRefresh(context);
     }
@@ -141,6 +189,14 @@ class NotificationServices {
       provisional: true,
       sound: true,
     );
+
+    // Explicitly request Android 13+ POST_NOTIFICATIONS runtime permission
+    try {
+      await _localNotificationsPlugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+    } catch (_) {}
+
     if (kDebugMode) {
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
         log("Notification permission granted");
@@ -154,11 +210,16 @@ class NotificationServices {
   }
 
   Future<void> firebaseInit() async {
+    if (_listenersInitialized) {
+      return;
+    }
+    _listenersInitialized = true;
+
     const AndroidInitializationSettings androidInitializationSetting =
         AndroidInitializationSettings("@mipmap/ic_launcher");
 
-    final InitializationSettings initializationSettings =
-        const InitializationSettings(android: androidInitializationSetting);
+    const InitializationSettings initializationSettings =
+        InitializationSettings(android: androidInitializationSetting);
 
     await _localNotificationsPlugin.initialize(
       initializationSettings,
@@ -179,9 +240,16 @@ class NotificationServices {
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(channel);
 
+    // Ensure foreground notifications also display cleanly in system tray when enabled
+    await _messaging?.setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
     // Foreground message handler
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      log("📩 Foreground Message Received: ${message.notification?.title}");
+      log("📩 Foreground Message Received: ${message.notification?.title ?? message.data['title']}");
       showNotification(message);
     });
 
@@ -354,20 +422,39 @@ class NotificationServices {
     }
   }
 
+  Future<void> syncFcmToken({String? overrideToken}) async {
+    try {
+      final bool isLoggedIn = await SharedPref.getIsLoggedIn();
+      final String userId = await SharedPref.getUserLoginId();
+      if (!isLoggedIn || userId.isEmpty) {
+        return;
+      }
+
+      final String token = (overrideToken != null && overrideToken.isNotEmpty)
+          ? overrideToken
+          : await getDeviceToken();
+      if (token.isEmpty) {
+        return;
+      }
+
+      await ApiClient.instance.dio.post(
+        '${ApiEndPoint.baseUrl}customer/update-fcm-token',
+        data: {
+          'customer_id': userId,
+          'token': token,
+        },
+      );
+      log("🔔 Synced customer FCM token to backend for #$userId");
+    } catch (e) {
+      log("FCM token sync skipped: $e");
+    }
+  }
+
   void isTokenRefresh(BuildContext context) {
     final messaging = _messaging;
     if (messaging == null) return;
     messaging.onTokenRefresh.listen((newToken) async {
-      String email = await SharedPref.getUserEmailId();
-      String userId = await SharedPref.getUserLoginId();
-      if (email.isNotEmpty && userId.isNotEmpty && context.mounted) {
-        await CreatorApiServices.loginDetails(
-          context,
-          email: email,
-          password: null,
-          deviceid: newToken,
-        );
-      }
+      await syncFcmToken(overrideToken: newToken);
     });
   }
 }

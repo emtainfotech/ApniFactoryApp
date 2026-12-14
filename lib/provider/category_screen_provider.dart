@@ -79,7 +79,7 @@ class CategoryScreenProvider extends ChangeNotifier {
         } else {
           loadingSearch = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "No matching categories found. Please try a different search.");
           notifyListeners();
         }
       } else {

@@ -1909,6 +1909,9 @@ class _CartScreenState extends State<CartScreen> {
   void _showAddressBottomSheet(BuildContext context, CartScreenProvider provider) {
     final double height = MediaQuery.of(context).size.height;
     final double width = MediaQuery.of(context).size.width;
+    if ((provider.getAddressListModel?.data ?? []).isEmpty) {
+      provider.getAddressList(context: context);
+    }
 
     showModalBottomSheet(
       context: context,
@@ -1917,178 +1920,196 @@ class _CartScreenState extends State<CartScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (sheetContext) {
-        return Container(
-          height: height * 0.72,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5E7EB),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return Consumer<CartScreenProvider>(
+          builder: (_, liveProvider, __) {
+            final addresses = (liveProvider.getAddressListModel?.data ?? [])
+                .where((a) => a.type != "personal")
+                .toList();
+            return Container(
+              height: height * 0.72,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    "Choose Dispatch Destination",
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.secondaryColor,
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5E7EB),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                    onPressed: () => Navigator.pop(sheetContext),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              // Add New Address Button
-              InkWell(
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (context) => AddAddressWidget(provider: provider),
-                  );
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
-                  ),
-                  child: Row(
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(Icons.add_location_alt_rounded,
-                          color: Color(0xFF1D4ED8), size: 18),
-                      const SizedBox(width: 10),
                       Text(
-                        "Add New Transport / Site Address",
+                        "Choose Dispatch Destination",
                         style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF1D4ED8),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.secondaryColor,
                         ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () => Navigator.pop(sheetContext),
                       ),
                     ],
                   ),
-                ),
-              ),
+                  const SizedBox(height: 10),
 
-              const SizedBox(height: 14),
-
-              // Existing Addresses List
-              Expanded(
-                child: ListView.builder(
-                  itemCount: provider.getAddressListModel?.data?.length ?? 0,
-                  itemBuilder: (context, index) {
-                    final address = provider.getAddressListModel!.data![index];
-                    if (address.type == "personal") return const SizedBox.shrink();
-
-                    final isSelected =
-                        (provider.selectedAddressId == address.id.toString());
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
+                  // Add New Address Button
+                  InkWell(
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (context) => AddAddressWidget(provider: liveProvider),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFFFF7ED) : Colors.white,
+                        color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0xFFEA580C)
-                              : const Color(0xFFE5E7EB),
-                          width: isSelected ? 1.5 : 1,
-                        ),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
                       ),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: RadioListTile<String>(
-                              value: address.id.toString(),
-                              groupValue: provider.selectedAddressId,
-                              activeColor: const Color(0xFFEA580C),
-                              contentPadding:
-                                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  final String addrText =
-                                      "${address.landmark1 ?? ""}, ${address.landmark2 ?? ""}, "
-                                      "${address.city ?? ""}, ${address.state ?? ""}, "
-                                      "${address.pincode ?? ""}";
-                                  provider.selectAddress(
-                                    val,
-                                    context: context,
-                                    height: height,
-                                    addressId: val,
-                                    addressText: addrText,
-                                  );
-                                  Navigator.pop(sheetContext);
-                                }
-                              },
-                              title: Text(
-                                address.identityname ?? "Site Location",
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.secondaryColor,
-                                ),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    address.name ?? "",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF4B5563),
-                                    ),
-                                  ),
-                                  Text(
-                                    "${address.landmark1 ?? ""} ${address.landmark2 ?? ""}, ${address.city ?? ""}, ${address.state ?? ""} - ${address.pincode ?? ""}",
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      color: const Color(0xFF6B7280),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          const Icon(Icons.add_location_alt_rounded,
+                              color: Color(0xFF1D4ED8), size: 18),
+                          const SizedBox(width: 10),
+                          Text(
+                            "Add New Transport / Site Address",
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF1D4ED8),
                             ),
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF6B7280)),
-                            tooltip: "Edit Address",
-                            onPressed: () {
-                              Navigator.pop(sheetContext);
-                              provider.getIdAddress(
-                                context: context,
-                                addressId: address.id.toString(),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // Existing Addresses List
+                  Expanded(
+                    child: addresses.isEmpty
+                        ? Center(
+                            child: liveProvider.loadingGetAddressList
+                                ? const CircularProgressIndicatorWidget()
+                                : Text(
+                                    "No transport / site addresses found. Add one above.",
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                          )
+                        : ListView.builder(
+                            itemCount: addresses.length,
+                            itemBuilder: (context, index) {
+                              final address = addresses[index];
+
+                              final isSelected =
+                                  (liveProvider.selectedAddressId == address.id.toString());
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? const Color(0xFFFFF7ED) : Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? const Color(0xFFEA580C)
+                                        : const Color(0xFFE5E7EB),
+                                    width: isSelected ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: RadioListTile<String>(
+                                        value: address.id.toString(),
+                                        groupValue: liveProvider.selectedAddressId,
+                                        activeColor: const Color(0xFFEA580C),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        onChanged: (val) {
+                                          if (val != null) {
+                                            final String addrText =
+                                                "${address.landmark1 ?? ""}, ${address.landmark2 ?? ""}, "
+                                                "${address.city ?? ""}, ${address.state ?? ""}, "
+                                                "${address.pincode ?? ""}";
+                                            liveProvider.selectAddress(
+                                              val,
+                                              context: context,
+                                              height: height,
+                                              addressId: val,
+                                              addressText: addrText,
+                                            );
+                                            Navigator.pop(sheetContext);
+                                          }
+                                        },
+                                        title: Text(
+                                          address.identityname ?? "Site Location",
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.secondaryColor,
+                                          ),
+                                        ),
+                                        subtitle: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              address.name ?? "",
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: const Color(0xFF4B5563),
+                                              ),
+                                            ),
+                                            Text(
+                                              "${address.landmark1 ?? ""} ${address.landmark2 ?? ""}, ${address.city ?? ""}, ${address.state ?? ""} - ${address.pincode ?? ""}",
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 11,
+                                                color: const Color(0xFF6B7280),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF6B7280)),
+                                      tooltip: "Edit Address",
+                                      onPressed: () {
+                                        Navigator.pop(sheetContext);
+                                        liveProvider.getIdAddress(
+                                          context: context,
+                                          addressId: address.id.toString(),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                ),
                               );
                             },
                           ),
-                          const SizedBox(width: 4),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

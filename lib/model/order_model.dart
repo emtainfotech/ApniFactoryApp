@@ -129,6 +129,7 @@ class Hashparameter {
   String? productinfo;
   String? firstname;
   String? email;
+  String? phone;
   String? udf1;
   String? udf2;
   String? udf3;
@@ -140,6 +141,7 @@ class Hashparameter {
       this.productinfo,
       this.firstname,
       this.email,
+      this.phone,
       this.udf1,
       this.udf2,
       this.udf3});
@@ -151,6 +153,7 @@ class Hashparameter {
     productinfo = json['productinfo']?.toString();
     firstname = json['firstname']?.toString();
     email = json['email']?.toString();
+    phone = json['phone']?.toString();
     udf1 = json['udf1']?.toString();
     udf2 = json['udf2']?.toString();
     udf3 = json['udf3']?.toString();
@@ -164,6 +167,7 @@ class Hashparameter {
     data['productinfo'] = productinfo;
     data['firstname'] = firstname;
     data['email'] = email;
+    data['phone'] = phone;
     data['udf1'] = udf1;
     data['udf2'] = udf2;
     data['udf3'] = udf3;

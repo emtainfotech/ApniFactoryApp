@@ -41,12 +41,12 @@ class ChangePasswordProvider extends ChangeNotifier {
         } else {
           loadingChangePassword = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to update your password right now. Please try again.");
           notifyListeners();
         }
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Enter all details");
+            height: height, message: "Please enter both your current and new passwords.");
         notifyListeners();
       }
     } catch (e) {

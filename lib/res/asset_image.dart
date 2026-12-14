@@ -7,7 +7,7 @@ class AppAssetImage {
   static const String facebookIcon = "assets/images/Component 12.png";
   static const String homePageCurve = "assets/images/Vector.png";
   static const String gridImage = "assets/images/Isolation_Mode (3).png";
-  // Resolves to https://cyan-eagle-893359.hostingersite.com/ in prod
+  // Resolves to https://portal.apnifactory.co.in/ in prod
   static String get imageBaseUrl => ApiConfig.webBaseUrl;
 
   /// Builds a clean, deduplicated, and percent-encoded storage URL for network images

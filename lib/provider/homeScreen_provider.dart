@@ -27,6 +27,8 @@ class HomeScreenProvider extends ChangeNotifier {
   HomescreenModel? homeScreenModel;
   List? slider;
   List? advertisement;
+  List<HomeBanner> topBanners = [];
+  List<HomeBanner> midBanners = [];
   List<HomeProduct> randomProducts = [];
   List<HomeBrand> brands = [];
   List<HomeCompany> companies = [];
@@ -74,6 +76,31 @@ class HomeScreenProvider extends ChangeNotifier {
       if (homeScreenModel != null && homeScreenModel!.code == 100) {
         slider = homeScreenModel?.data?.slider;
         advertisement = homeScreenModel?.data?.advertisement;
+        final List<HomeBanner> apiTop = homeScreenModel?.data?.topBanners ?? [];
+        if (apiTop.isNotEmpty) {
+          topBanners = List<HomeBanner>.from(apiTop);
+        } else {
+          topBanners = (slider ?? [])
+              .map((img) => HomeBanner(
+                    image: img.toString(),
+                    placement: 'top_hero',
+                    recommendedSize: '1200 × 500 px',
+                  ))
+              .toList();
+        }
+
+        final List<HomeBanner> apiMid = homeScreenModel?.data?.midBanners ?? [];
+        if (apiMid.isNotEmpty) {
+          midBanners = List<HomeBanner>.from(apiMid);
+        } else {
+          midBanners = (advertisement ?? [])
+              .map((img) => HomeBanner(
+                    image: img.toString(),
+                    placement: 'below_top_products',
+                    recommendedSize: '1200 × 360 px',
+                  ))
+              .toList();
+        }
         randomProducts = List<HomeProduct>.from(homeScreenModel?.data?.randomProducts ?? []);
         brands = List<HomeBrand>.from(homeScreenModel?.data?.brands ?? []);
         companies = List<HomeCompany>.from(homeScreenModel?.data?.companies ?? []);
@@ -240,7 +267,7 @@ class HomeScreenProvider extends ChangeNotifier {
         } else {
           loadingSearch = false;
           Utils.commonSnackBar(context,
-              height: height, message: "Something Went Wrong");
+              height: height, message: "Unable to load search results right now. Please try again.");
           notifyListeners();
         }
       } else {

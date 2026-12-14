@@ -2,6 +2,7 @@ import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/model/home_screen_model.dart';
 import 'package:apni_factory/provider/wishlist_screen_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
+import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/product_cart_stepper_button.dart';
 import 'package:apni_factory/screens/brand_page_screen.dart';
@@ -10,6 +11,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
+/// Formats a company's city and state into a clean "City, State" label.
+String formatCompanyLocation(String? city, String? state) {
+  bool isPlaceholder(String v) {
+    final upper = v.toUpperCase();
+    return upper.isEmpty ||
+        upper == 'NA' ||
+        upper == 'N/A' ||
+        upper == 'NULL' ||
+        upper == 'NONE' ||
+        upper == '-';
+  }
+
+  final String rawC = (city ?? '').trim();
+  final String rawS = (state ?? '').trim();
+  final String c = isPlaceholder(rawC) ? '' : rawC;
+  final String s = isPlaceholder(rawS) ? '' : rawS;
+  if (c.isNotEmpty && s.isNotEmpty) return '$c, $s';
+  if (c.isNotEmpty) return c;
+  if (s.isNotEmpty) return s;
+  return 'India';
+}
 
 /// Navigates from a product tap to the product's Company Store storefront
 /// when [product.companyId] is available, falling back to details if absent.
@@ -160,15 +183,15 @@ class SwiggyCategoryPlatterChip extends StatelessWidget {
                     color: Colors.white,
                     border: Border.all(
                       color: isSelected
-                          ? const Color(0xFFEA580C)
-                          : const Color(0xFFE5E7EB),
-                      width: isSelected ? 2.0 : 1.2,
+                          ? AppColors.primaryColor
+                          : AppColors.primaryColor.withOpacity(0.85),
+                      width: isSelected ? 2.4 : 1.8,
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: isSelected
-                            ? const Color(0xFFEA580C).withOpacity(0.18)
-                            : Colors.black.withOpacity(0.05),
+                            ? AppColors.primaryColor.withOpacity(0.22)
+                            : AppColors.primaryColor.withOpacity(0.08),
                         blurRadius: 5,
                         offset: const Offset(0, 2),
                       ),
@@ -207,7 +230,7 @@ class SwiggyCategoryPlatterChip extends StatelessWidget {
                       width: 17,
                       height: 17,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEA580C),
+                        color: AppColors.primaryColor,
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 1.5),
                       ),
@@ -267,9 +290,7 @@ class SwiggyTopOfferCompanyCard extends StatelessWidget {
         ? company.photo!.trim()
         : (fallbackImage ?? '').trim();
     final String imgUrl = AppAssetImage.buildStorageImageUrl(rawPhoto);
-    final String city = (company.city ?? '').trim().isNotEmpty
-        ? company.city!.trim()
-        : 'India';
+    final String locationLabel = formatCompanyLocation(company.city, company.state);
     final num mov = company.minordervalue ?? 0;
 
     return InkWell(
@@ -397,6 +418,30 @@ class SwiggyTopOfferCompanyCard extends StatelessWidget {
             const SizedBox(height: 2),
             Row(
               children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 11,
+                  color: Color(0xFF6B7280),
+                ),
+                const SizedBox(width: 2),
+                Expanded(
+                  child: Text(
+                    locationLabel,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF6B7280),
+                      height: 1.15,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Row(
+              children: [
                 Container(
                   padding: const EdgeInsets.all(2.5),
                   decoration: const BoxDecoration(
@@ -422,15 +467,6 @@ class SwiggyTopOfferCompanyCard extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-            Text(
-              '$city${(company.state ?? '').trim().isNotEmpty ? ', ${company.state}' : ''}',
-              style: GoogleFonts.poppins(
-                fontSize: 10.5,
-                color: const Color(0xFF6B7280),
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -465,9 +501,8 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
     final String companyLabel = (product.companyName ?? '').trim().isNotEmpty
         ? product.companyName!.trim()
         : 'Factory Direct';
-    final String cityLabel = (product.companyCity ?? '').trim().isNotEmpty
-        ? product.companyCity!.trim()
-        : 'India';
+    final String locationLabel =
+        formatCompanyLocation(product.companyCity, product.companyState);
     final String subtitleLine = [
       if ((product.categoryName ?? '').trim().isNotEmpty)
         product.categoryName!.trim(),
@@ -532,7 +567,10 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                       // In-Cart ADDED Badge Top Left
                       Consumer<CartScreenProvider>(
                         builder: (context, cProv, _) {
-                          final int cQty = cProv.getProductCartQty(product.id ?? 0);
+                          final int cQty = cProv.getProductAttributeCartQty(
+                            product.id ?? 0,
+                            attributeId: product.attributeId,
+                          );
                           if (cQty <= 0) return const SizedBox.shrink();
                           return Positioned(
                             top: 6,
@@ -714,6 +752,30 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 12,
+                          color: Color(0xFF6B7280),
+                        ),
+                        const SizedBox(width: 2),
+                        Expanded(
+                          child: Text(
+                            locationLabel,
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF6B7280),
+                              height: 1.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -754,7 +816,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     Text(
-                      '${product.name ?? product.brandName ?? 'Factory Product'} • $cityLabel',
+                      product.name ?? product.brandName ?? 'Factory Product',
                       style: GoogleFonts.poppins(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -799,7 +861,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Swiggy Footer Pill ("FREE DELIVERY" + "Visit Factory")
+                    // Swiggy Footer Pill ("FACTORY RATES" + "Visit Factory")
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 5),
@@ -817,7 +879,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                             child: Text(
                               hasDiscount && (oldPrice - price) > 0
                                   ? 'SAVE ₹${(oldPrice - price).toStringAsFixed(2)} DIRECT'
-                                  : 'FREE DELIVERY • FACTORY DIRECT',
+                                  : 'FACTORY RATES',
                               style: GoogleFonts.poppins(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w800,
@@ -944,7 +1006,10 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                     // In-Cart ADDED or Pink Offer badge at top left
                     Consumer<CartScreenProvider>(
                       builder: (context, cProv, _) {
-                        final int cQty = cProv.getProductCartQty(product.id ?? 0);
+                        final int cQty = cProv.getProductAttributeCartQty(
+                          product.id ?? 0,
+                          attributeId: product.attributeId,
+                        );
                         if (cQty > 0) {
                           return Positioned(
                             top: 6,
@@ -1071,6 +1136,16 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF111827),
+                      height: 1.15,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    formatCompanyLocation(product.companyCity, product.companyState),
+                    style: GoogleFonts.poppins(
+                      fontSize: 9.5,
+                      color: const Color(0xFF6B7280),
                       height: 1.15,
                     ),
                     maxLines: 1,

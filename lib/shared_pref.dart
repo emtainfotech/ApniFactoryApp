@@ -50,6 +50,18 @@ class SharedPref {
     return sharedPreferences.setString(userMobileKey, userMobile);
   }
 
+  static String userImageKey = 'userImageKey';
+
+  static Future<String> getUserImage() async {
+    SharedPreferences sharedPreferences = await SharedPreferences.getInstance();
+    return sharedPreferences.getString(userImageKey) ?? "";
+  }
+
+  static Future<bool> setUserImage(String userImage) async {
+    SharedPreferences sharedPreferences = await SharedPreferences.getInstance();
+    return sharedPreferences.setString(userImageKey, userImage);
+  }
+
 
   static String isLoggedInKey = 'isLoggedInKey';
     static Future<bool> setIsLoggedIn(bool value) async {

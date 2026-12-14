@@ -49,6 +49,9 @@ class Data {
   String? taxdetail;
  num? taxamount;
   num? grandtotal;
+  String? paymentStatus;
+  String? companyName;
+  String? companyLocation;
   String? createdAt;
   String? updatedAt;
   List<Orderdetail>? orderdetail;
@@ -68,6 +71,9 @@ class Data {
       this.taxdetail,
       this.taxamount,
       this.grandtotal,
+      this.paymentStatus,
+      this.companyName,
+      this.companyLocation,
       this.createdAt,
       this.updatedAt,
       this.orderdetail,
@@ -87,6 +93,9 @@ class Data {
     taxdetail = json['taxdetail']?.toString();
     taxamount = _parseNum(json['taxamount']);
     grandtotal = _parseNum(json['grandtotal']);
+    paymentStatus = json['payment_status']?.toString();
+    companyName = json['company_name']?.toString();
+    companyLocation = json['company_location']?.toString();
     createdAt = json['created_at'];
     updatedAt = json['updated_at'];
     if (json['orderdetail'] != null) {
@@ -120,6 +129,9 @@ class Data {
     data['taxdetail'] = this.taxdetail;
     data['taxamount'] = this.taxamount;
     data['grandtotal'] = this.grandtotal;
+    data['payment_status'] = this.paymentStatus;
+    data['company_name'] = this.companyName;
+    data['company_location'] = this.companyLocation;
     data['created_at'] = this.createdAt;
     data['updated_at'] = this.updatedAt;
     if (this.orderdetail != null) {

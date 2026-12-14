@@ -5,9 +5,13 @@ class ApiEndPoint {
 
   static String get signUpApi => '${baseUrl}register';
   static String get loginApi => '${baseUrl}login';
+  static String get loginWithOtpApi => '${baseUrl}login-with-otp';
   static String get getOtpApi => '${baseUrl}sendotp';
   static String get verifyOtpApi => '${baseUrl}verifyotp';
+  static String get verifyMobileApi => '${baseUrl}verify-mobile';
   static String get resetPasswordApi => '${baseUrl}resetpassword';
+  static String get whatsappTemplatesApi => '${baseUrl}whatsapp/templates';
+  static String get sendWhatsappTemplateApi => '${baseUrl}whatsapp/send-template';
   static String get homeScreenApi => '${baseUrl}homescreen';
   static String get randomProductsApi => '${baseUrl}randomproducts';
   static String get searchApi => '${baseUrl}search';
@@ -72,4 +76,9 @@ class ApiEndPoint {
   static String get v2CartApi => '${baseUrl}v2/cart';
   static String get v2OrderTrackingApi => '${baseUrl}v2/orders/track';
   static String get v2BuyerProgressApi => '${baseUrl}v2/buyer/progress';
+
+  // Return Management System (RMS) Buyer Endpoints
+  static String get returnPoliciesApi => '${baseUrl}returns/policies';
+  static String get returnEligibilityApi => '${baseUrl}returns/eligibility';
+  static String get returnsApi => '${baseUrl}returns';
 }
