@@ -1,7 +1,7 @@
 import 'package:apni_factory/provider/product_detail_provider.dart';
-import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/textstyle.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/screens/description_page_screen.dart';
 import 'package:apni_factory/screens/product_category_page_screen.dart';
 import 'package:flutter/cupertino.dart';
@@ -81,13 +81,22 @@ class FrequentlyBroughtTogetherWidget extends StatelessWidget {
                                   height: height / 8,
                                   width: width / 4,
                                   decoration: BoxDecoration(
-                                      boxShadow: [BoxShadow()],
-                                      borderRadius:
-                                          BorderRadius.circular(height / 66.6),
-                                      image: DecorationImage(
-                                          image: NetworkImage(
-                                              "${AppAssetImage.imageBaseUrl}storage/app/public/${(provider.productDetailModel?.data?.relatedproductlist?[index].image ?? "")}"),
-                                          fit: BoxFit.cover,),),
+                                    color: Colors.white,
+                                    borderRadius:
+                                        BorderRadius.circular(height / 66.6),
+                                    border: Border.all(
+                                        color: const Color(0xFFE5E7EB)),
+                                  ),
+                                  child: AppNetworkImage(
+                                    imageUrl: provider.productDetailModel?.data
+                                        ?.relatedproductlist?[index].image,
+                                    width: width / 4,
+                                    height: height / 8,
+                                    fit: BoxFit.contain,
+                                    borderRadius:
+                                        BorderRadius.circular(height / 66.6),
+                                    fallbackIcon: Icons.format_paint_outlined,
+                                  ),
                                 ),
                                 SizedBox(
                                   height: height / 75,

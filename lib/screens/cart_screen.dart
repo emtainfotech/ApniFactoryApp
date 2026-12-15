@@ -3,6 +3,7 @@ import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/add_address_widget.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/screens/Coupon_offer_screen.dart';
 import 'package:apni_factory/screens/brand_page_screen.dart';
@@ -609,18 +610,17 @@ class _CartScreenState extends State<CartScreen> {
                   width: 58,
                   height: 58,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF9FAFB),
+                    color: Colors.white,
                     border: Border.all(color: const Color(0xFFE5E7EB)),
                   ),
                   child: (product.productImage.isNotEmpty &&
                           product.productImage != "default.png")
-                      ? Image.network(
-                          "${AppAssetImage.imageBaseUrl}storage/app/public/${product.productImage}",
-                          fit: BoxFit.cover,
-                          cacheWidth: 150,
-                          cacheHeight: 150,
-                          errorBuilder: (context, error, stackTrace) =>
-                              _buildImageFallback(),
+                      ? AppNetworkImage(
+                          imageUrl: product.productImage,
+                          width: 58,
+                          height: 58,
+                          fit: BoxFit.contain,
+                          fallbackIcon: Icons.format_paint_outlined,
                         )
                       : _buildImageFallback(),
                 ),
@@ -1289,15 +1289,15 @@ class _CartScreenState extends State<CartScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
                           child: (item.image != null && item.image!.isNotEmpty)
-                              ? Image.network(
-                                  "${AppAssetImage.imageBaseUrl}storage/app/public/${item.image}",
-                                  height: 55,
-                                  width: 55,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 100,
-                                  cacheHeight: 100,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      _buildImageFallback(),
+                              ? ColoredBox(
+                                  color: Colors.white,
+                                  child: AppNetworkImage(
+                                    imageUrl: item.image,
+                                    height: 55,
+                                    width: 55,
+                                    fit: BoxFit.contain,
+                                    fallbackIcon: Icons.format_paint_outlined,
+                                  ),
                                 )
                               : _buildImageFallback(),
                         ),

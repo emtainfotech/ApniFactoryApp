@@ -22,15 +22,6 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final p = Provider.of<LoginProvider>(context, listen: false);
-      if (p.emailController.text.isEmpty) {
-        p.emailController.text = "customer@apnifactory.local";
-      }
-      if (p.passwordController.text.isEmpty) {
-        p.passwordController.text = "123456";
-      }
-    });
   }
 
   @override

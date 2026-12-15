@@ -1,7 +1,7 @@
 import 'package:apni_factory/provider/brand_notification_screen_provider.dart';
-import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/textstyle.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -50,15 +50,17 @@ class _BrandNotificationScreenState extends State<BrandNotificationScreen> {
                     SizedBox(
                       height: height / 24,
                     ),
-                    Container(
+                    SizedBox(
                       height: height / 5,
                       width: height / 5,
-                      decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(height / 60),
-                          image: DecorationImage(
-                              image: NetworkImage(
-                                  "${AppAssetImage.imageBaseUrl}storage/app/public/${(provider.brandDetailModel?.data?.image ?? "")}"),
-                              fit: BoxFit.cover)),
+                      child: AppNetworkImage(
+                        imageUrl: provider.brandDetailModel?.data?.image,
+                        height: height / 5,
+                        width: height / 5,
+                        fit: BoxFit.cover,
+                        borderRadius: BorderRadius.circular(height / 60),
+                        fallbackIcon: Icons.branding_watermark_outlined,
+                      ),
                     ),
                     SizedBox(
                       height: height / 40,

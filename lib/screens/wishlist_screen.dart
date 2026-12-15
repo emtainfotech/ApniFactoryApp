@@ -213,10 +213,11 @@ class _WishlistScreenState extends State<WishlistScreen> {
                       borderRadius:
                           const BorderRadius.vertical(top: Radius.circular(15)),
                       child: Container(
-                        color: const Color(0xFFF9FAFB),
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(4),
                         child: AppNetworkImage(
                           imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
-                          fit: BoxFit.cover,
+                          fit: BoxFit.contain,
                           fallbackIcon: Icons.format_paint_outlined,
                         ),
                       ),

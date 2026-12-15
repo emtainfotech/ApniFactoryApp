@@ -269,17 +269,12 @@ class _CategoryScreenState extends State<CategoryScreen>
                       ),
                     ],
                   ),
-                  child: Image.network(
-                    "${AppAssetImage.imageBaseUrl}storage/app/public/$item",
+                  child: AppNetworkImage(
+                    imageUrl: item,
                     fit: BoxFit.cover,
                     width: double.infinity,
-                    cacheWidth: 650,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: const Color(0xffEEEEEE),
-                      child: const Center(
-                        child: Icon(Icons.image_outlined, color: AppColors.greyColor, size: 36),
-                      ),
-                    ),
+                    height: 135,
+                    fallbackIcon: Icons.image_outlined,
                   ),
                 ),
               );
@@ -448,14 +443,10 @@ class _CategoryScreenState extends State<CategoryScreen>
                             color: Colors.white,
                             padding: const EdgeInsets.all(8),
                             child: cat.image != null && cat.image!.isNotEmpty
-                                ? Image.network(
-                                    AppAssetImage.buildStorageImageUrl(cat.image),
+                                ? AppNetworkImage(
+                                    imageUrl: cat.image,
                                     fit: BoxFit.contain,
-                                    cacheWidth: 350,
-                                    errorBuilder: (context, error, stackTrace) => Image.asset(
-                                      AppAssetImage.logo,
-                                      fit: BoxFit.contain,
-                                    ),
+                                    fallbackIcon: Icons.category_outlined,
                                   )
                                 : Image.asset(
                                     AppAssetImage.logo,
@@ -594,7 +585,7 @@ class _CategoryScreenState extends State<CategoryScreen>
                           borderRadius: BorderRadius.circular(8),
                           child: AppNetworkImage(
                             imageUrl: (img.isNotEmpty && img != 'default.png')
-                                ? '${AppAssetImage.imageBaseUrl}storage/app/public/$img'
+                                ? img
                                 : null,
                             width: 40,
                             height: 40,
@@ -736,15 +727,12 @@ class _CategoryScreenState extends State<CategoryScreen>
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: company.image != null && company.image!.isNotEmpty
-                              ? Image.network(
-                                  "${AppAssetImage.imageBaseUrl}storage/app/public/${company.image}",
+                              ? AppNetworkImage(
+                                  imageUrl: company.image,
+                                  width: 52,
+                                  height: 52,
                                   fit: BoxFit.contain,
-                                  cacheWidth: 150,
-                                  errorBuilder: (context, error, stackTrace) => const Icon(
-                                    Icons.factory_outlined,
-                                    color: AppColors.primaryColor,
-                                    size: 26,
-                                  ),
+                                  fallbackIcon: Icons.factory_outlined,
                                 )
                               : const Icon(
                                   Icons.factory_outlined,
@@ -921,14 +909,12 @@ class _CategoryScreenState extends State<CategoryScreen>
                     width: 48,
                     color: const Color(0xffF3F4F6),
                     child: item.image != null && item.image!.isNotEmpty
-                        ? Image.network(
-                            "${AppAssetImage.imageBaseUrl}storage/app/public/${item.image}",
+                        ? AppNetworkImage(
+                            imageUrl: item.image,
+                            width: 48,
+                            height: 48,
                             fit: BoxFit.cover,
-                            cacheWidth: 150,
-                            errorBuilder: (context, error, stackTrace) => const Icon(
-                              Icons.category_outlined,
-                              color: AppColors.primaryColor,
-                            ),
+                            fallbackIcon: Icons.category_outlined,
                           )
                         : const Icon(
                             Icons.category_outlined,

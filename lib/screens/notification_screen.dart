@@ -2,6 +2,7 @@ import 'package:apni_factory/api_services/notification_services.dart';
 import 'package:apni_factory/model/notification_model.dart';
 import 'package:apni_factory/provider/homeScreen_provider.dart';
 import 'package:apni_factory/res/colors.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -304,12 +305,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   padding: const EdgeInsets.only(left: 48),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      item.image!,
+                    child: AppNetworkImage(
+                      imageUrl: item.image,
                       height: 120,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      fallbackIcon: Icons.notifications_active_outlined,
                     ),
                   ),
                 ),

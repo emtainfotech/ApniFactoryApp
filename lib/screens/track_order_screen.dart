@@ -993,15 +993,18 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                                       ),
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(11),
-                                        child: AppNetworkImage(
-                                          imageUrl: AppAssetImage
-                                              .buildStorageImageUrl(
-                                                  item.productimage),
-                                          width: 56,
-                                          height: 56,
-                                          fit: BoxFit.cover,
-                                          fallbackIcon:
-                                              Icons.format_paint_outlined,
+                                        child: ColoredBox(
+                                          color: Colors.white,
+                                          child: AppNetworkImage(
+                                            imageUrl: AppAssetImage
+                                                .buildStorageImageUrl(
+                                                    item.productimage),
+                                            width: 56,
+                                            height: 56,
+                                            fit: BoxFit.contain,
+                                            fallbackIcon:
+                                                Icons.format_paint_outlined,
+                                          ),
                                         ),
                                       ),
                                     ),

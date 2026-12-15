@@ -146,11 +146,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               provider: provider,
             ),
             body: provider.loadingHomeScreen && provider.homeScreenModel == null
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.primaryColor,
-                    ),
-                  )
+                ? _buildHomeLoadingSkeleton(width)
                 : Stack(
                     children: [
                       NotificationListener<UserScrollNotification>(
@@ -187,6 +183,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 color: const Color(0xffF8F9FA),
                                 child: CustomScrollView(
                             controller: _scrollController,
+                            cacheExtent: 700,
                             physics: const AlwaysScrollableScrollPhysics(
                               parent: BouncingScrollPhysics(),
                             ),
@@ -292,50 +289,96 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                   ),
                                 ),
 
-                                // 3. Content Below Sticky Section
+                                // 3. Content Below Sticky Section (Lazy Sliver Architecture)
                                 SliverToBoxAdapter(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       _buildCategoryFilteredSection(context, provider, height, width),
                                       _buildBelowTopProductsAdSlider(context, provider, width),
-                                      if (provider.selectedMainCategoryId == 0) ...[
-                                        if (provider.categoryCarousels.isNotEmpty)
-                                          _buildCategoryCarousel(
-                                            context: context,
-                                            carousel: provider.categoryCarousels[0],
-                                            height: height,
-                                            width: width,
-                                            shelfIndex: 0,
-                                          ),
-                                        if (provider.categoryCarousels.length > 1)
-                                          _buildCategoryCarousel(
-                                            context: context,
-                                            carousel: provider.categoryCarousels[1],
-                                            height: height,
-                                            width: width,
-                                            shelfIndex: 1,
-                                          ),
-                                        if (provider.categoryCarousels.length > 2)
-                                          _buildCategoryCarousel(
-                                            context: context,
-                                            carousel: provider.categoryCarousels[2],
-                                            height: height,
-                                            width: width,
-                                            shelfIndex: 2,
-                                          ),
-                                        if (provider.categoryCarousels.length > 3)
-                                          _buildCategoryCarousel(
-                                            context: context,
-                                            carousel: provider.categoryCarousels[3],
-                                            height: height,
-                                            width: width,
-                                            shelfIndex: 3,
-                                          ),
-                                      ],
-                                      const SizedBox(height: 160),
                                     ],
                                   ),
+                                ),
+                                if (provider.selectedMainCategoryId == 0 &&
+                                    provider.categoryCarousels.isNotEmpty)
+                                  SliverList.builder(
+                                    itemCount: provider.categoryCarousels.length,
+                                    itemBuilder: (context, index) {
+                                      return _buildCategoryCarousel(
+                                        context: context,
+                                        carousel: provider.categoryCarousels[index],
+                                        height: height,
+                                        width: width,
+                                        shelfIndex: index,
+                                      );
+                                    },
+                                  ),
+                                if (provider.moreProducts.isNotEmpty ||
+                                    provider.loadingMoreProducts) ...[
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                height: 14,
+                                                width: 3.5,
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.primaryColor,
+                                                  borderRadius: BorderRadius.circular(2),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                "Explore All Products",
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.secondaryColor,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          Text(
+                                            "${provider.moreProducts.length} Products",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColors.lightText,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  SliverPadding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                                    sliver: SliverGrid.builder(
+                                      itemCount: provider.moreProducts.length,
+                                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        childAspectRatio: 0.55,
+                                        crossAxisSpacing: 10,
+                                        mainAxisSpacing: 10,
+                                      ),
+                                      itemBuilder: (context, index) {
+                                        return _buildBlinkitProductCard(
+                                          context,
+                                          provider.moreProducts[index],
+                                          isGrid: true,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  SliverToBoxAdapter(
+                                    child: _buildLazyFeedFooter(provider),
+                                  ),
+                                ],
+                                const SliverToBoxAdapter(
+                                  child: SizedBox(height: 160),
                                 ),
                               ],
                             ],
@@ -948,18 +991,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       ],
                     ),
-                    child: Image.network(
-                      AppAssetImage.buildStorageImageUrl(banner.image ?? ''),
+                    child: AppNetworkImage(
+                      imageUrl: banner.image,
                       fit: BoxFit.cover,
                       width: double.infinity,
-                      cacheWidth: 900,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: const Color(0xffEEEEEE),
-                        child: const Center(
-                          child: Icon(Icons.image_outlined,
-                              size: 40, color: AppColors.greyColor),
-                        ),
-                      ),
+                      fallbackIcon: Icons.image_outlined,
                     ),
                   ),
                   if (clickable)
@@ -1110,20 +1146,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         borderRadius: BorderRadius.circular(14),
                         color: Colors.white,
                       ),
-                      child: Image.network(
-                        AppAssetImage.buildStorageImageUrl(
-                            banner.image ?? ''),
+                      child: AppNetworkImage(
+                        imageUrl: banner.image,
                         fit: BoxFit.cover,
                         width: double.infinity,
-                        cacheWidth: 900,
-                        errorBuilder: (context, error, stackTrace) =>
-                            Container(
-                          color: const Color(0xffEEEEEE),
-                          child: const Center(
-                            child: Icon(Icons.broken_image_outlined,
-                                color: AppColors.greyColor),
-                          ),
-                        ),
+                        fallbackIcon: Icons.broken_image_outlined,
                       ),
                     ),
                     if (clickable)
@@ -1422,6 +1449,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           Expanded(
             flex: 5,
             child: Stack(
+              fit: StackFit.expand,
               children: [
                 Positioned.fill(
                   child: InkWell(
@@ -1430,21 +1458,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     child: Container(
                       width: double.infinity,
                       decoration: const BoxDecoration(
-                        color: Color(0xffFAFAFA),
+                        color: Colors.white,
                         borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
                       ),
                       child: ClipRRect(
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                        child: Image.network(
-                          AppAssetImage.buildStorageImageUrl(product.image),
-                          fit: BoxFit.cover,
-                          cacheWidth: 380,
-                          cacheHeight: 380,
-                          errorBuilder: (context, error, stackTrace) => const Center(
-                            child: Icon(
-                              Icons.format_paint_outlined,
-                              size: 36,
-                              color: AppColors.greyColor,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: SizedBox.expand(
+                            child: AppNetworkImage(
+                              imageUrl: product.image,
+                              width: isGrid ? 200 : 155,
+                              height: 140,
+                              fit: BoxFit.contain,
+                              fallbackIcon: Icons.format_paint_outlined,
                             ),
                           ),
                         ),
@@ -1452,17 +1479,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ),
                   ),
                 ),
-                Consumer<CartScreenProvider>(
-                  builder: (context, cProv, _) {
-                    final int cQty = cProv.getProductAttributeCartQty(
-                      product.id ?? 0,
-                      attributeId: effectiveAttributeId,
-                    );
-                    if (cQty > 0) {
-                      return Positioned(
-                        top: 6,
-                        left: 6,
-                        child: IgnorePointer(
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: Consumer<CartScreenProvider>(
+                    builder: (context, cProv, _) {
+                      final int cQty = cProv.getProductAttributeCartQty(
+                        product.id ?? 0,
+                        attributeId: effectiveAttributeId,
+                      );
+                      if (cQty > 0) {
+                        return IgnorePointer(
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
                             decoration: BoxDecoration(
@@ -1493,14 +1520,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               ],
                             ),
                           ),
-                        ),
-                      );
-                    }
-                    if (hasDiscount && discountPercent > 0) {
-                      return Positioned(
-                        top: 6,
-                        left: 6,
-                        child: IgnorePointer(
+                        );
+                      }
+                      if (hasDiscount && discountPercent > 0) {
+                        return IgnorePointer(
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
@@ -1516,11 +1539,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
                 ),
                 // Bigger Square Shade Swatch on bottom-left of image when available
                 if (hasShadeSwatch)
@@ -1550,11 +1573,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         borderRadius: BorderRadius.circular(3.5),
                         child: shadeHex.startsWith('#')
                             ? Container(color: _parseHexColor(shadeHex))
-                            : Image.network(
-                                AppAssetImage.buildStorageImageUrl(shadeImg),
+                            : AppNetworkImage(
+                                imageUrl: shadeImg,
+                                width: 22,
+                                height: 22,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) =>
-                                    const SizedBox.shrink(),
+                                fallbackIcon: Icons.palette_outlined,
                               ),
                       ),
                     ),
@@ -2046,15 +2070,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         .map((s) => s.id)
         .toSet();
 
+    final List<HomeProduct> baseCatalog =
+        (selectedId == 0 && provider.randomProducts.isNotEmpty)
+            ? provider.randomProducts
+            : allProducts;
+
     // Filter products matching this category
     List<HomeProduct> baseProducts = (selectedId == 0)
-        ? allProducts
-        : allProducts.where((p) {
+        ? baseCatalog
+        : baseCatalog.where((p) {
             if (p.categoryId == null) return false;
             return subcatIdsForSelectedMain.contains(p.categoryId) || p.categoryId == selectedId;
           }).toList();
     if (baseProducts.isEmpty && selectedId != 0) {
-      baseProducts = allProducts;
+      baseProducts = baseCatalog;
     }
 
     // Dynamic filtering based on active Tier 1 Tab (ALL, UNDER ₹999, FACTORY DIRECT, BULK PACKS, FAST DISPATCH)
@@ -2353,15 +2382,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(10),
                               child: (sub.image != null && sub.image!.isNotEmpty)
-                                  ? Image.network(
-                                      AppAssetImage.buildStorageImageUrl(sub.image),
+                                  ? AppNetworkImage(
+                                      imageUrl: sub.image,
+                                      width: 44,
+                                      height: 44,
                                       fit: BoxFit.cover,
-                                      cacheWidth: 100,
-                                      errorBuilder: (context, error, stackTrace) => const Icon(
-                                        Icons.category_outlined,
-                                        color: AppColors.primaryColor,
-                                        size: 22,
-                                      ),
+                                      fallbackIcon: Icons.category_outlined,
                                     )
                                   : const Icon(
                                       Icons.category_outlined,
@@ -2667,23 +2693,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             child: (brand.image != null &&
                                     brand.image!.isNotEmpty &&
                                     brand.image != "default.png")
-                                ? Image.network(
-                                    AppAssetImage.buildStorageImageUrl(brand.image),
+                                ? AppNetworkImage(
+                                    imageUrl: brand.image,
+                                    width: 58,
+                                    height: 58,
                                     fit: BoxFit.cover,
-                                    cacheWidth: 150,
-                                    cacheHeight: 150,
-                                    errorBuilder: (context, error, stackTrace) => Center(
-                                      child: Text(
-                                        (brand.name?.isNotEmpty ?? false)
-                                            ? brand.name![0].toUpperCase()
-                                            : "B",
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.primaryColor,
-                                        ),
-                                      ),
-                                    ),
+                                    fallbackIcon: Icons.local_offer_outlined,
                                   )
                                 : Center(
                                     child: Text(
@@ -2723,137 +2738,198 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  // 9. Infinite Scroll Grid ("Explore All Products" with scroll-based paginator)
-  Widget _buildExploreAllProductsGrid(
-      BuildContext context, HomeScreenProvider provider, double height, double width) {
-    final products = provider.moreProducts;
-    if (products.isEmpty && !provider.loadingMoreProducts) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  // 9. Flipkart/Amazon-style Home Shimmer Loading Skeleton
+  Widget _buildHomeLoadingSkeleton(double width) {
+    final double cardWidth = (width - 38) / 2;
+    return SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
+                AppShimmerBox(
+                  width: 40,
+                  height: 40,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppShimmerBox(
+                    height: 38,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            AppShimmerBox(
+              width: double.infinity,
+              height: 46,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            const SizedBox(height: 14),
+            AppShimmerBox(
+              width: double.infinity,
+              height: 162,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: List.generate(
+                5,
+                (_) => Column(
                   children: [
-                    Container(
-                      height: 14,
-                      width: 3.5,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryColor,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+                    AppShimmerBox(
+                      width: 52,
+                      height: 52,
+                      borderRadius: BorderRadius.circular(26),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      "Explore All Products",
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.secondaryColor,
-                      ),
+                    const SizedBox(height: 6),
+                    AppShimmerBox(
+                      width: 48,
+                      height: 10,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            AppShimmerBox(
+              width: 150,
+              height: 16,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                AppShimmerBox(
+                  width: cardWidth,
+                  height: 180,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                const SizedBox(width: 10),
+                AppShimmerBox(
+                  width: cardWidth,
+                  height: 180,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                AppShimmerBox(
+                  width: cardWidth,
+                  height: 180,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                const SizedBox(width: 10),
+                AppShimmerBox(
+                  width: cardWidth,
+                  height: 180,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Lazy Scroll Paginator Footer (Shimmer Row + Completion Pill)
+  Widget _buildLazyFeedFooter(HomeScreenProvider provider) {
+    if (provider.loadingMoreProducts) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: AppShimmerBox(
+                    height: 160,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppShimmerBox(
+                    height: 160,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primaryColor,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Text(
-                  "${products.length} Products",
+                  "Loading more factory products...",
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: AppColors.lightText,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (!provider.hasMoreProducts && provider.moreProducts.isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xffEEEEEE),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.check_circle_outline_rounded,
+                  size: 15,
+                  color: Color(0xff16A34A),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  "You've viewed all available products",
                   style: GoogleFonts.poppins(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.lightText,
+                    color: AppColors.secondaryColor,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            shrinkWrap: true,
-            itemCount: products.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.55,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-            ),
-            itemBuilder: (context, index) {
-              return _buildBlinkitProductCard(context, products[index], isGrid: true);
-            },
-          ),
-          const SizedBox(height: 16),
-          // Scroll-based Paginator State Indicator
-          if (provider.loadingMoreProducts)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.primaryColor,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      "Loading more products...",
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: AppColors.lightText,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else if (!provider.hasMoreProducts && products.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xffEEEEEE),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.check_circle_outline_rounded,
-                        size: 15,
-                        color: Color(0xff16A34A),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        "You've viewed all available products",
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.secondaryColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+        ),
+      );
+    }
+
+    return const SizedBox(height: 16);
   }
 
   // 10. Redesigned Modern Search Results View with instant suggestions & category tags
@@ -3126,19 +3202,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           height: 52,
                           width: 52,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(11),
                             child: (item.image != null && item.image!.isNotEmpty)
-                                ? Image.network(
-                                    AppAssetImage.buildStorageImageUrl(item.image),
+                                ? AppNetworkImage(
+                                    imageUrl: item.image,
+                                    width: 52,
+                                    height: 52,
                                     fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => const Center(
-                                      child: Icon(Icons.inventory_2_outlined, size: 24, color: Color(0xFFCBD5E1)),
-                                    ),
+                                    fallbackIcon: Icons.inventory_2_outlined,
                                   )
                                 : const Center(
                                     child: Icon(Icons.inventory_2_outlined, size: 24, color: Color(0xFFCBD5E1)),

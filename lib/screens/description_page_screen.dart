@@ -2,6 +2,7 @@ import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/provider/product_detail_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/res/widgets/frequently_brought_together_widget.dart';
 import 'package:apni_factory/res/widgets/global_cart_container.dart';
@@ -403,14 +404,12 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
           else if (images.length == 1)
             SizedBox(
               height: 250,
-              child: Image.network(
-                AppAssetImage.buildStorageImageUrl(images[0]),
+              child: AppNetworkImage(
+                imageUrl: images[0],
+                width: double.infinity,
+                height: 250,
                 fit: BoxFit.contain,
-                cacheWidth: 800,
-                errorBuilder: (context, error, stackTrace) => Image.asset(
-                  AppAssetImage.logo,
-                  fit: BoxFit.contain,
-                ),
+                fallbackIcon: Icons.format_paint_outlined,
               ),
             )
           else
@@ -418,14 +417,12 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
               items: images.map((img) {
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Image.network(
-                    AppAssetImage.buildStorageImageUrl(img),
+                  child: AppNetworkImage(
+                    imageUrl: img,
+                    width: double.infinity,
+                    height: 250,
                     fit: BoxFit.contain,
-                    cacheWidth: 800,
-                    errorBuilder: (context, error, stackTrace) => Image.asset(
-                      AppAssetImage.logo,
-                      fit: BoxFit.contain,
-                    ),
+                    fallbackIcon: Icons.format_paint_outlined,
                   ),
                 );
               }).toList(),
@@ -1191,15 +1188,12 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 child: seller.photo != null && seller.photo.isNotEmpty
-                    ? Image.network(
-                        "${AppAssetImage.imageBaseUrl}storage/app/public/${seller.photo}",
+                    ? AppNetworkImage(
+                        imageUrl: seller.photo,
+                        width: 52,
+                        height: 52,
                         fit: BoxFit.cover,
-                        cacheWidth: 150,
-                        errorBuilder: (context, error, stackTrace) => const Icon(
-                          Icons.factory_outlined,
-                          color: Color(0xFFEA580C),
-                          size: 26,
-                        ),
+                        fallbackIcon: Icons.factory_outlined,
                       )
                     : const Icon(
                         Icons.factory_outlined,

@@ -10,14 +10,40 @@ class AppAssetImage {
   // Resolves to https://portal.apnifactory.co.in/ in prod
   static String get imageBaseUrl => ApiConfig.webBaseUrl;
 
-  /// Builds a clean, deduplicated, and percent-encoded storage URL for network images
+  /// Percent-encodes illegal URL characters without double-encoding existing %XX escapes.
+  static String _encodeUrlIdempotent(String url) {
+    final String normalized = url.splitMapJoin(
+      RegExp(r'%[0-9A-Fa-f]{2}'),
+      onMatch: (match) => match.group(0)!,
+      onNonMatch: (segment) =>
+          Uri.encodeFull(segment).replaceAll('#', '%23'),
+    );
+    return normalized;
+  }
+
+  /// Builds a clean, idempotent, and properly percent-encoded storage URL for network images.
   static String buildStorageImageUrl(String? raw) {
     if (raw == null || raw.trim().isEmpty) return '';
     String clean = raw.trim();
     if (clean == 'default.png' || clean == 'null' || clean == 'NA') return '';
+
+    String base = imageBaseUrl;
+    if (!base.endsWith('/')) base += '/';
+    final String baseHost = Uri.tryParse(base)?.host ?? '';
+
     if (clean.startsWith('http://') || clean.startsWith('https://')) {
-      return Uri.encodeFull(clean);
+      if (base.startsWith('https://') &&
+          baseHost.isNotEmpty &&
+          clean.startsWith('http://$baseHost')) {
+        clean = 'https://${clean.substring('http://'.length)}';
+      }
+      if (baseHost.isNotEmpty &&
+          clean.contains('$baseHost/storage/app/public/')) {
+        clean = clean.replaceFirst('/storage/app/public/', '/storage/');
+      }
+      return _encodeUrlIdempotent(clean);
     }
+
     while (clean.startsWith('/')) {
       clean = clean.substring(1);
     }
@@ -28,8 +54,7 @@ class AppAssetImage {
     } else if (clean.startsWith('app/public/')) {
       clean = clean.substring('app/public/'.length);
     }
-    String base = imageBaseUrl;
-    if (!base.endsWith('/')) base += '/';
-    return Uri.encodeFull("${base}storage/app/public/$clean");
+
+    return _encodeUrlIdempotent('${base}storage/$clean');
   }
 }

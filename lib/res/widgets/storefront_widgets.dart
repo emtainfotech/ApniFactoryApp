@@ -1,6 +1,5 @@
 import 'package:apni_factory/model/search_model.dart' as search_model;
 import 'package:apni_factory/provider/cart_screen_provider.dart';
-import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/screens/brand_page_screen.dart';
@@ -299,13 +298,12 @@ class StorefrontSearchResults extends StatelessWidget {
                   child: Container(
                     width: 48,
                     height: 48,
-                    color: const Color(0xFFF9FAFB),
+                    color: Colors.white,
                     child: AppNetworkImage(
-                      imageUrl:
-                          '${AppAssetImage.imageBaseUrl}storage/app/public/${item.image ?? ''}',
+                      imageUrl: item.image,
                       width: 48,
                       height: 48,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                       fallbackIcon: Icons.storefront_outlined,
                     ),
                   ),

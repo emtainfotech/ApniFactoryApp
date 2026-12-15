@@ -1,7 +1,6 @@
 import 'package:apni_factory/model/company_screen_model.dart';
 import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/provider/company_screen_provider.dart';
-import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
@@ -153,7 +152,7 @@ class _CompanyPageScreenState extends State<CompanyPageScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(18),
                   child: AppNetworkImage(
-                    imageUrl: '${AppAssetImage.imageBaseUrl}storage/app/public/$item',
+                    imageUrl: item,
                     width: width,
                     height: 156,
                     fit: BoxFit.cover,
@@ -327,8 +326,7 @@ class _CompanyPageScreenState extends State<CompanyPageScreen> {
                 ),
                 child: (company.photo != null && company.photo!.trim().isNotEmpty)
                     ? AppNetworkImage(
-                        imageUrl:
-                            '${AppAssetImage.imageBaseUrl}storage/app/public/${company.photo}',
+                        imageUrl: company.photo,
                         width: 74,
                         height: 74,
                         fit: BoxFit.cover,

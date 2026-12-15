@@ -541,12 +541,18 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      AppNetworkImage(
-                        imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
-                        width: 118,
-                        height: 134,
-                        fit: BoxFit.cover,
-                        fallbackIcon: Icons.format_paint_outlined,
+                      ColoredBox(
+                        color: Colors.white,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: AppNetworkImage(
+                            imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
+                            width: 118,
+                            height: 134,
+                            fit: BoxFit.contain,
+                            fallbackIcon: Icons.format_paint_outlined,
+                          ),
+                        ),
                       ),
                       Positioned.fill(
                         child: DecoratedBox(
@@ -565,17 +571,17 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                         ),
                       ),
                       // In-Cart ADDED Badge Top Left
-                      Consumer<CartScreenProvider>(
-                        builder: (context, cProv, _) {
-                          final int cQty = cProv.getProductAttributeCartQty(
-                            product.id ?? 0,
-                            attributeId: product.attributeId,
-                          );
-                          if (cQty <= 0) return const SizedBox.shrink();
-                          return Positioned(
-                            top: 6,
-                            left: 6,
-                            child: Container(
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: Consumer<CartScreenProvider>(
+                          builder: (context, cProv, _) {
+                            final int cQty = cProv.getProductAttributeCartQty(
+                              product.id ?? 0,
+                              attributeId: product.attributeId,
+                            );
+                            if (cQty <= 0) return const SizedBox.shrink();
+                            return Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2.5),
                               decoration: BoxDecoration(
@@ -606,9 +612,9 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                       // Wishlist Heart Icon Top Right
                       Positioned(
@@ -980,12 +986,18 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    AppNetworkImage(
-                      imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
-                      width: 156,
-                      height: 125,
-                      fit: BoxFit.cover,
-                      fallbackIcon: Icons.format_paint_outlined,
+                    ColoredBox(
+                      color: Colors.white,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: AppNetworkImage(
+                          imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
+                          width: 156,
+                          height: 125,
+                          fit: BoxFit.contain,
+                          fallbackIcon: Icons.format_paint_outlined,
+                        ),
+                      ),
                     ),
                     Positioned.fill(
                       child: DecoratedBox(
@@ -1004,17 +1016,17 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                       ),
                     ),
                     // In-Cart ADDED or Pink Offer badge at top left
-                    Consumer<CartScreenProvider>(
-                      builder: (context, cProv, _) {
-                        final int cQty = cProv.getProductAttributeCartQty(
-                          product.id ?? 0,
-                          attributeId: product.attributeId,
-                        );
-                        if (cQty > 0) {
-                          return Positioned(
-                            top: 6,
-                            left: 6,
-                            child: Container(
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Consumer<CartScreenProvider>(
+                        builder: (context, cProv, _) {
+                          final int cQty = cProv.getProductAttributeCartQty(
+                            product.id ?? 0,
+                            attributeId: product.attributeId,
+                          );
+                          if (cQty > 0) {
+                            return Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF15803D),
@@ -1042,13 +1054,9 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                            ),
-                          );
-                        }
-                        return Positioned(
-                          top: 6,
-                          left: 6,
-                          child: Container(
+                            );
+                          }
+                          return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
@@ -1065,9 +1073,9 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                                 letterSpacing: 0.3,
                               ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                     // Heart icon top right
                     Positioned(

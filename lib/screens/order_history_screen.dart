@@ -156,13 +156,16 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(11),
-              child: AppNetworkImage(
-                imageUrl:
-                    AppAssetImage.buildStorageImageUrl(items[i].productimage),
-                width: 54,
-                height: 54,
-                fit: BoxFit.cover,
-                fallbackIcon: Icons.format_paint_outlined,
+              child: ColoredBox(
+                color: Colors.white,
+                child: AppNetworkImage(
+                  imageUrl:
+                      AppAssetImage.buildStorageImageUrl(items[i].productimage),
+                  width: 54,
+                  height: 54,
+                  fit: BoxFit.contain,
+                  fallbackIcon: Icons.format_paint_outlined,
+                ),
               ),
             ),
           ),
@@ -188,7 +191,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                           items[visibleThumbs].productimage),
                       width: 54,
                       height: 54,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                       fallbackIcon: Icons.inventory_2_outlined,
                     ),
                   ),

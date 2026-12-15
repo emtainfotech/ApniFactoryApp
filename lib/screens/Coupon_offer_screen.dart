@@ -1,5 +1,5 @@
 import 'package:apni_factory/provider/coupon_screen_provider.dart';
-import 'package:apni_factory/res/asset_image.dart';
+import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
@@ -134,20 +134,16 @@ class _CouponOfferScreenState extends State<CouponOfferScreen> {
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                provider
-                                                            .getCouponListModel
-                                                            ?.data?[index]
-                                                            .image ==
-                                                        null
-                                                    ? Image.network(
-                                                        "https://cdn-icons-png.freepik.com/512/5629/5629119.png",
-                                                        height: height / 20,
-                                                      )
-                                                    : Image.network(
-                                                        "${AppAssetImage.imageBaseUrl}storage/app/public/${(provider.getCouponListModel?.data?[index].image)}",
-                                                        height: height / 20,
-                                                        width: width / 5,
-                                                      ),
+                                                AppNetworkImage(
+                                                  imageUrl: provider
+                                                      .getCouponListModel
+                                                      ?.data?[index]
+                                                      .image,
+                                                  height: height / 20,
+                                                  width: width / 5,
+                                                  fit: BoxFit.contain,
+                                                  fallbackIcon: Icons.local_offer_outlined,
+                                                ),
                                                 SizedBox(
                                                   width: width / 30,
                                                 ),

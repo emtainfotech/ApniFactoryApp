@@ -664,7 +664,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                     width: double.infinity,
                     height: double.infinity,
                     decoration: const BoxDecoration(
-                      color: Color(0xFFFAFAFA),
+                      color: Colors.white,
                       borderRadius:
                           BorderRadius.vertical(top: Radius.circular(14)),
                     ),
@@ -674,12 +674,15 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                       child: (prod.image != null &&
                               prod.image.isNotEmpty &&
                               prod.image != "default.png")
-                          ? AppNetworkImage(
-                              imageUrl:
-                                  AppAssetImage.buildStorageImageUrl(prod.image),
-                              fit: BoxFit.cover,
-                              width: 160,
-                              fallbackIcon: Icons.format_paint_outlined,
+                          ? Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: AppNetworkImage(
+                                imageUrl: AppAssetImage.buildStorageImageUrl(
+                                    prod.image),
+                                fit: BoxFit.contain,
+                                width: 160,
+                                fallbackIcon: Icons.format_paint_outlined,
+                              ),
                             )
                           : const Center(
                               child: Icon(
