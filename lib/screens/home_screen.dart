@@ -1405,10 +1405,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Widget _buildBlinkitProductCard(BuildContext context, HomeProduct product,
       {bool isGrid = false}) {
     final String itemKey = '${product.id ?? 0}_${product.colorId ?? "0"}';
+    final cartProv = Provider.of<CartScreenProvider>(context);
     final List<HomeProductSizeVariant> variants = product.attributes;
     final HomeProductSizeVariant? activeVariant =
-        _selectedHomeVariants[itemKey] ??
-            (variants.isNotEmpty ? variants.first : null);
+        resolveActiveHomeVariant(product, cartProv, _selectedHomeVariants[itemKey]);
 
     final num? oldPrice = activeVariant?.oldPrice ?? product.oldprice;
     final num? currentPrice = activeVariant?.price ?? product.price;
@@ -1484,10 +1484,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   left: 6,
                   child: Consumer<CartScreenProvider>(
                     builder: (context, cProv, _) {
-                      final int cQty = cProv.getProductAttributeCartQty(
-                        product.id ?? 0,
-                        attributeId: effectiveAttributeId,
-                      );
+                      final int cQty = cProv.getProductCartQty(product.id ?? 0);
                       if (cQty > 0) {
                         return IgnorePointer(
                           child: Container(
@@ -1707,18 +1704,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         if (displayPackSize.isNotEmpty || variants.isNotEmpty) ...[
                           const SizedBox(height: 3),
                           GestureDetector(
-                            onTap: variants.isNotEmpty
-                                ? () => _showHomeVariantPickerSheet(
-                                      context,
-                                      productName: product.name ??
-                                          product.brandName ??
-                                          'Select Pack Size',
-                                      itemKey: itemKey,
-                                      product: product,
-                                      variants: variants,
-                                      selectedAttributeId: effectiveAttributeId,
-                                    )
-                                : null,
+                            onTap: () => showHomeProductSizePicker(
+                              context,
+                              product: product,
+                              selectedAttributeId: effectiveAttributeId,
+                              onVariantSelected: (v) {
+                                if (mounted) {
+                                  setState(() {
+                                    _selectedHomeVariants[itemKey] = v;
+                                  });
+                                }
+                              },
+                            ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
@@ -1806,6 +1803,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       _buildQuickAddButton(
                         context,
                         product,
+                        itemKey: itemKey,
                         overrideAttributeId: effectiveAttributeId,
                       ),
                     ],
@@ -1819,152 +1817,31 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  // Quick Animated Add To Cart Button (No Screen Redirect, Swiggy Crisp Style)
-  Widget _buildQuickAddButton(BuildContext context, HomeProduct product,
-      {int? overrideAttributeId}) {
+  // Quick Animated Add To Cart Button (opens Home All-Sizes Popup when tapping ADD)
+  Widget _buildQuickAddButton(
+    BuildContext context,
+    HomeProduct product, {
+    required String itemKey,
+    int? overrideAttributeId,
+  }) {
     final int? effectiveAttrId = overrideAttributeId ?? product.attributeId;
     return ProductCartStepperButton(
       productId: product.id ?? 0,
       brandId: product.brandId?.toString() ?? "1",
       attributeId: effectiveAttrId?.toString(),
       isCompact: true,
-    );
-  }
-
-  void _showHomeVariantPickerSheet(
-    BuildContext context, {
-    required String productName,
-    required String itemKey,
-    required HomeProduct product,
-    required List<HomeProductSizeVariant> variants,
-    required int? selectedAttributeId,
-  }) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      onAddTap: () => showHomeProductSizePicker(
+        context,
+        product: product,
+        selectedAttributeId: effectiveAttrId,
+        onVariantSelected: (v) {
+          if (mounted) {
+            setState(() {
+              _selectedHomeVariants[itemKey] = v;
+            });
+          }
+        },
       ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        productName,
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.secondaryColor,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                      onPressed: () => Navigator.pop(sheetCtx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(context).size.height * 0.45,
-                  ),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: variants.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (_, idx) {
-                      final v = variants[idx];
-                      final bool isSelected =
-                          v.attributeId == selectedAttributeId;
-                      final num vPrice = v.price ?? 0;
-                      final String label =
-                          (v.packSize ?? '').trim().isNotEmpty
-                              ? v.packSize!.trim()
-                              : 'Standard Pack';
-                      return InkWell(
-                        onTap: () {
-                          setState(() {
-                            _selectedHomeVariants[itemKey] = v;
-                          });
-                          Navigator.pop(sheetCtx);
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primaryColor.withOpacity(0.06)
-                                : const Color(0xFFFAFAFA),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primaryColor
-                                  : const Color(0xFFE5E7EB),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      label,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.secondaryColor,
-                                      ),
-                                    ),
-                                    Text(
-                                      '₹${vPrice.toStringAsFixed(2)}',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.primaryColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ProductCartStepperButton(
-                                productId: product.id ?? 0,
-                                brandId: product.brandId?.toString() ?? "1",
-                                attributeId: (v.attributeId != null &&
-                                        v.attributeId! > 0)
-                                    ? v.attributeId.toString()
-                                    : null,
-                                onAdded: () {
-                                  if (mounted) {
-                                    setState(() {
-                                      _selectedHomeVariants[itemKey] = v;
-                                    });
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -1980,8 +1857,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   // 6b. Swiggy-Style Horizontal Feed Card (tapping opens Company Storefront)
   Widget _buildSwiggyProductCard(BuildContext context, HomeProduct product) {
+    final String itemKey = '${product.id ?? 0}_${product.colorId ?? "0"}';
     return SwiggyHorizontalFeedCard(
       product: product,
+      selectedVariant: _selectedHomeVariants[itemKey],
+      onVariantSelected: (v) {
+        if (mounted) {
+          setState(() {
+            _selectedHomeVariants[itemKey] = v;
+          });
+        }
+      },
       onTap: () => openCompanyStoreFromProduct(context, product),
     );
   }

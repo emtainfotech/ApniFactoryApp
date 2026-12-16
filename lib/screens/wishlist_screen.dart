@@ -1,10 +1,12 @@
 import 'package:apni_factory/model/user_wishlist_model.dart';
+import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/provider/wishlist_screen_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/res/widgets/product_cart_stepper_button.dart';
+import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
 import 'package:apni_factory/screens/description_page_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -143,13 +145,36 @@ class _WishlistScreenState extends State<WishlistScreen> {
     String colorName = "";
     int? attrId;
 
+    final cartProv = Provider.of<CartScreenProvider>(context);
+    final List<ProductPackOption> sizeOptions = [];
+
     if (item.attribute != null && item.attribute!.isNotEmpty) {
-      final validAttrs =
-          item.attribute!.where((a) => (a.price ?? 0) > 0).toList();
-      final target = validAttrs.isNotEmpty
-          ? (validAttrs..sort((a, b) => (a.price ?? 0).compareTo(b.price ?? 0)))
-              .first
-          : item.attribute!.first;
+      final sortedAttrs = List<Attribute>.from(item.attribute!)
+        ..sort((a, b) => (a.price ?? 0).compareTo(b.price ?? 0));
+      Attribute? inCartTarget;
+      for (final a in sortedAttrs) {
+        final String pLabel = (a.packSize ?? '').trim().isNotEmpty
+            ? a.packSize!.trim()
+            : ((a.quantity ?? '').trim().isNotEmpty &&
+                    int.tryParse(a.quantity!.trim()) == null
+                ? a.quantity!.trim()
+                : 'Standard Pack');
+        sizeOptions.add(ProductPackOption(
+          attributeId: a.id,
+          packSize: pLabel,
+          price: a.price ?? 0,
+          oldPrice: a.oldprice,
+        ));
+        if (inCartTarget == null &&
+            (a.id ?? 0) > 0 &&
+            cartProv.getProductAttributeCartQty(pId, attributeId: a.id) > 0) {
+          inCartTarget = a;
+        }
+      }
+
+      final validAttrs = sortedAttrs.where((a) => (a.price ?? 0) > 0).toList();
+      final target = inCartTarget ??
+          (validAttrs.isNotEmpty ? validAttrs.first : sortedAttrs.first);
       price = target.price ?? 0;
       oldPrice = target.oldprice ?? 0;
       attrId = target.id;
@@ -170,6 +195,19 @@ class _WishlistScreenState extends State<WishlistScreen> {
     final String companyLabel = (item.company ?? '').trim();
     final String brandLabel = (item.brand ?? '').trim();
     final String imgUrl = AppAssetImage.buildStorageImageUrl(item.image);
+
+    void openAllSizesPopup() {
+      ProductSizePickerSheet.show(
+        context: context,
+        productId: pId,
+        brandId: item.brandid?.toString() ?? '0',
+        productName: item.name ?? brandLabel,
+        imageUrl: item.image,
+        shadeName: colorName,
+        selectedAttributeId: attrId,
+        options: sizeOptions,
+      );
+    }
 
     return Material(
       color: Colors.white,
@@ -414,6 +452,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
                             brandId: item.brandid?.toString() ?? '0',
                             attributeId: attrId?.toString(),
                             isCompact: true,
+                            onAddTap: openAllSizesPopup,
                           ),
                         ],
                       ),

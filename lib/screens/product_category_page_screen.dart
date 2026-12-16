@@ -8,6 +8,7 @@ import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/app_state_views.dart';
 import 'package:apni_factory/res/widgets/global_cart_container.dart';
 import 'package:apni_factory/res/widgets/product_cart_stepper_button.dart';
+import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
 import 'package:apni_factory/screens/cart_screen.dart';
 import 'package:apni_factory/screens/description_page_screen.dart';
 import 'package:flutter/material.dart';
@@ -613,8 +614,21 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
         (prod.attributes is List<ProductSizeVariant>)
             ? prod.attributes as List<ProductSizeVariant>
             : const <ProductSizeVariant>[];
-    final ProductSizeVariant? activeVariant =
-        _selectedVariants[itemKey] ?? (variants.isNotEmpty ? variants.first : null);
+    final cartProv = Provider.of<CartScreenProvider>(context);
+    ProductSizeVariant? resolvedInCartVariant;
+    if (_selectedVariants[itemKey] == null && pId > 0 && variants.isNotEmpty) {
+      for (final v in variants) {
+        if ((v.attributeId ?? 0) > 0 &&
+            cartProv.getProductAttributeCartQty(pId, attributeId: v.attributeId) >
+                0) {
+          resolvedInCartVariant = v;
+          break;
+        }
+      }
+    }
+    final ProductSizeVariant? activeVariant = _selectedVariants[itemKey] ??
+        resolvedInCartVariant ??
+        (variants.isNotEmpty ? variants.first : null);
     final num price = activeVariant?.price ?? prod.price ?? 0;
     final int? effectiveAttrId = activeVariant?.attributeId ?? prod.attributeId;
     final String displaySize =
@@ -623,6 +637,27 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
     final String shadeHex = (prod.hexcode ?? '').toString().trim();
     final String shadeImage = (prod.hexcodeImage ?? '').toString().trim();
     final bool hasShadeSwatch = shadeHex.isNotEmpty || shadeImage.isNotEmpty;
+    final String cleanTitle = stripParenthesizedColor(
+      prod.name?.toString() ?? "",
+      prod.color?.toString(),
+    );
+
+    void openAllSizesPopup() {
+      _showVariantPickerSheet(
+        context,
+        prodName: cleanTitle,
+        itemKey: itemKey,
+        productId: pId,
+        brandId: widget.bid.toString(),
+        imageUrl: prod.image?.toString(),
+        colorId: colorId,
+        shadeHex: shadeHex,
+        shadeImage: shadeImage,
+        shadeName: prod.color?.toString(),
+        variants: variants,
+        selectedAttributeId: effectiveAttrId,
+      );
+    }
 
     return InkWell(
       onTap: () {
@@ -748,7 +783,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          prod.name ?? "",
+                          cleanTitle,
                           softWrap: true,
                           style: GoogleFonts.poppins(
                             fontSize: 11.5,
@@ -795,17 +830,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                         if (displaySize.isNotEmpty || variants.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           GestureDetector(
-                            onTap: variants.isNotEmpty
-                                ? () => _showVariantPickerSheet(
-                                      context,
-                                      prodName: prod.name?.toString() ?? "",
-                                      itemKey: itemKey,
-                                      productId: pId,
-                                      brandId: widget.bid.toString(),
-                                      variants: variants,
-                                      selectedAttributeId: effectiveAttrId,
-                                    )
-                                : null,
+                            onTap: openAllSizesPopup,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 7, vertical: 3),
@@ -872,7 +897,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        // Quick Add / Stepper Button
+                        // Quick Add / Stepper Button (Always opens All Sizes popup on ADD)
                         ProductCartStepperButton(
                           productId: pId,
                           brandId: widget.bid.toString(),
@@ -880,6 +905,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                               ? effectiveAttrId.toString()
                               : null,
                           isCompact: true,
+                          onAddTap: openAllSizesPopup,
                         ),
                       ],
                     ),
@@ -899,131 +925,52 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
     required String itemKey,
     required int productId,
     required String brandId,
+    String? imageUrl,
+    String? colorId,
+    String? shadeHex,
+    String? shadeImage,
+    String? shadeName,
     required List<ProductSizeVariant> variants,
     required int? selectedAttributeId,
   }) {
-    showModalBottomSheet(
+    final List<ProductPackOption> options = variants
+        .map((v) => ProductPackOption(
+              attributeId: v.attributeId,
+              packSize: (v.packSize ?? '').trim().isNotEmpty
+                  ? v.packSize!.trim()
+                  : 'Standard Pack',
+              price: v.price ?? 0,
+              oldPrice: v.oldPrice,
+            ))
+        .toList();
+
+    ProductSizePickerSheet.show(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        prodName.isNotEmpty ? prodName : 'Select Pack Size',
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.secondaryColor,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                      onPressed: () => Navigator.pop(sheetCtx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(context).size.height * 0.45,
-                  ),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: variants.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (_, idx) {
-                      final v = variants[idx];
-                      final bool isSelected = v.attributeId == selectedAttributeId;
-                      final num vPrice = v.price ?? 0;
-                      final String label = (v.packSize ?? '').trim().isNotEmpty
-                          ? v.packSize!.trim()
-                          : 'Standard Pack';
-                      return InkWell(
-                        onTap: () {
-                          setState(() {
-                            _selectedVariants[itemKey] = v;
-                          });
-                          Navigator.pop(sheetCtx);
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primaryColor.withOpacity(0.06)
-                                : const Color(0xFFFAFAFA),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primaryColor
-                                  : const Color(0xFFE5E7EB),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      label,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.secondaryColor,
-                                      ),
-                                    ),
-                                    Text(
-                                      '₹${vPrice.toStringAsFixed(2)}',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.primaryColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ProductCartStepperButton(
-                                productId: productId,
-                                brandId: brandId,
-                                attributeId: (v.attributeId != null && v.attributeId! > 0)
-                                    ? v.attributeId.toString()
-                                    : null,
-                                onAdded: () {
-                                  if (mounted) {
-                                    setState(() {
-                                      _selectedVariants[itemKey] = v;
-                                    });
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
+      productId: productId,
+      brandId: brandId,
+      productName: prodName.isNotEmpty ? prodName : 'Select Pack Size',
+      imageUrl: imageUrl,
+      colorId: colorId,
+      shadeHex: shadeHex,
+      shadeImage: shadeImage,
+      shadeName: shadeName,
+      selectedAttributeId: selectedAttributeId,
+      options: options,
+      onOptionSelected: (opt) {
+        final matched = variants.firstWhere(
+          (v) => v.attributeId == opt.attributeId,
+          orElse: () => ProductSizeVariant(
+            attributeId: opt.attributeId,
+            packSize: opt.packSize,
+            price: opt.price,
+            oldPrice: opt.oldPrice,
           ),
         );
+        if (mounted) {
+          setState(() {
+            _selectedVariants[itemKey] = matched;
+          });
+        }
       },
     );
   }

@@ -16,6 +16,7 @@ class ProductCartStepperButton extends StatelessWidget {
   final bool isCompact;
   final bool isFullWidth;
   final VoidCallback? onAdded;
+  final VoidCallback? onAddTap;
 
   const ProductCartStepperButton({
     super.key,
@@ -25,6 +26,7 @@ class ProductCartStepperButton extends StatelessWidget {
     this.isCompact = false,
     this.isFullWidth = false,
     this.onAdded,
+    this.onAddTap,
   });
 
   @override
@@ -84,6 +86,10 @@ class ProductCartStepperButton extends StatelessWidget {
             child: InkWell(
               onTap: () async {
                 HapticFeedback.mediumImpact();
+                if (onAddTap != null) {
+                  onAddTap!();
+                  return;
+                }
                 final success = await cartProv.quickAddToCart(
                   context: context,
                   productId: productId.toString(),

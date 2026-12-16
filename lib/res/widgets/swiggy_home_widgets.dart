@@ -5,6 +5,7 @@ import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/product_cart_stepper_button.dart';
+import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
 import 'package:apni_factory/screens/brand_page_screen.dart';
 import 'package:apni_factory/screens/description_page_screen.dart';
 import 'package:flutter/material.dart';
@@ -61,6 +62,86 @@ void openCompanyStoreFromProduct(BuildContext context, HomeProduct product) {
         colorId: product.colorId ?? '0',
       ),
     ),
+  );
+}
+
+/// Resolves the active pack size variant for a Home Screen [HomeProduct],
+/// preferring explicit user choice, then any variant already present in cart.
+HomeProductSizeVariant? resolveActiveHomeVariant(
+  HomeProduct product,
+  CartScreenProvider cartProv,
+  HomeProductSizeVariant? explicitSelection,
+) {
+  if (explicitSelection != null) return explicitSelection;
+  final List<HomeProductSizeVariant> variants = product.attributes;
+  if (variants.isEmpty) return null;
+  final int pid = product.id ?? 0;
+  if (pid > 0) {
+    for (final v in variants) {
+      if ((v.attributeId ?? 0) > 0 &&
+          cartProv.getProductAttributeCartQty(pid, attributeId: v.attributeId) >
+              0) {
+        return v;
+      }
+    }
+  }
+  return variants.first;
+}
+
+/// Home-screen specialized All-Sizes quick-add sheet with factory header,
+/// shade swatch, live steppers per pack size, and Factory Store shortcut.
+Future<void> showHomeProductSizePicker(
+  BuildContext context, {
+  required HomeProduct product,
+  int? selectedAttributeId,
+  ValueChanged<HomeProductSizeVariant>? onVariantSelected,
+}) {
+  final List<HomeProductSizeVariant> variants = product.attributes;
+  final List<ProductPackOption> options = variants
+      .map((v) => ProductPackOption(
+            attributeId: v.attributeId,
+            packSize: (v.packSize ?? '').trim().isNotEmpty
+                ? v.packSize!.trim()
+                : 'Standard Pack',
+            price: v.price ?? 0,
+            oldPrice: v.oldPrice,
+          ))
+      .toList();
+
+  return ProductSizePickerSheet.show(
+    context: context,
+    productId: product.id ?? 0,
+    brandId: product.brandId?.toString() ?? '1',
+    productName: product.name ?? product.brandName ?? 'Factory Product',
+    imageUrl: product.image,
+    companyName: (product.companyName ?? '').trim().isNotEmpty
+        ? product.companyName!.trim()
+        : 'Factory Direct',
+    companyLocation: formatCompanyLocation(
+      product.companyCity,
+      product.companyState,
+    ),
+    colorId: product.colorId ?? '0',
+    shadeHex: product.colorHex,
+    shadeImage: product.hexcodeImage,
+    shadeName: product.colorName,
+    selectedAttributeId: selectedAttributeId ?? product.attributeId,
+    options: options,
+    isHomeScreen: true,
+    onVisitFactory: () => openCompanyStoreFromProduct(context, product),
+    onOptionSelected: (opt) {
+      if (onVariantSelected == null) return;
+      final matched = variants.firstWhere(
+        (v) => v.attributeId == opt.attributeId,
+        orElse: () => HomeProductSizeVariant(
+          attributeId: opt.attributeId,
+          packSize: opt.packSize,
+          price: opt.price,
+          oldPrice: opt.oldPrice,
+        ),
+      );
+      onVariantSelected(matched);
+    },
   );
 }
 
@@ -480,17 +561,28 @@ class SwiggyTopOfferCompanyCard extends StatelessWidget {
 class SwiggyHorizontalFeedCard extends StatelessWidget {
   final HomeProduct product;
   final VoidCallback onTap;
+  final HomeProductSizeVariant? selectedVariant;
+  final ValueChanged<HomeProductSizeVariant>? onVariantSelected;
 
   const SwiggyHorizontalFeedCard({
     super.key,
     required this.product,
     required this.onTap,
+    this.selectedVariant,
+    this.onVariantSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    final num price = product.price ?? 0;
-    final num oldPrice = product.oldprice ?? 0;
+    final cartProv = Provider.of<CartScreenProvider>(context);
+    final HomeProductSizeVariant? activeVariant =
+        resolveActiveHomeVariant(product, cartProv, selectedVariant);
+    final num price = activeVariant?.price ?? product.price ?? 0;
+    final num oldPrice = activeVariant?.oldPrice ?? product.oldprice ?? 0;
+    final int? effectiveAttrId =
+        activeVariant?.attributeId ?? product.attributeId;
+    final String displayPackSize =
+        (activeVariant?.packSize ?? product.packSize ?? '').trim();
     final bool hasDiscount = oldPrice > price && price > 0;
     final int discountPct =
         hasDiscount ? (((oldPrice - price) / oldPrice) * 100).round() : 0;
@@ -574,12 +666,10 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                       Positioned(
                         top: 6,
                         left: 6,
-                        child: Consumer<CartScreenProvider>(
-                          builder: (context, cProv, _) {
-                            final int cQty = cProv.getProductAttributeCartQty(
-                              product.id ?? 0,
-                              attributeId: product.attributeId,
-                            );
+                        child: Builder(
+                          builder: (context) {
+                            final int cQty =
+                                cartProv.getProductCartQty(product.id ?? 0);
                             if (cQty <= 0) return const SizedBox.shrink();
                             return Container(
                               padding: const EdgeInsets.symmetric(
@@ -727,20 +817,46 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                           ),
                         ),
                         const Spacer(),
-                        if ((product.packSize ?? '').trim().isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3F4F6),
-                              borderRadius: BorderRadius.circular(4),
+                        if (displayPackSize.isNotEmpty ||
+                            product.attributes.isNotEmpty)
+                          GestureDetector(
+                            onTap: () => showHomeProductSizePicker(
+                              context,
+                              product: product,
+                              selectedAttributeId: effectiveAttrId,
+                              onVariantSelected: onVariantSelected,
                             ),
-                            child: Text(
-                              product.packSize!.trim(),
-                              style: GoogleFonts.poppins(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF374151),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryColor.withOpacity(0.08),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color:
+                                      AppColors.primaryColor.withOpacity(0.25),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    displayPackSize.isNotEmpty
+                                        ? displayPackSize
+                                        : '${product.attributes.length} Sizes',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primaryColor,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 12,
+                                    color: AppColors.primaryColor,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -862,7 +978,13 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                         ProductCartStepperButton(
                           productId: product.id ?? 0,
                           brandId: product.brandId?.toString() ?? '1',
-                          attributeId: product.attributeId?.toString(),
+                          attributeId: effectiveAttrId?.toString(),
+                          onAddTap: () => showHomeProductSizePicker(
+                            context,
+                            product: product,
+                            selectedAttributeId: effectiveAttrId,
+                            onVariantSelected: onVariantSelected,
+                          ),
                         ),
                       ],
                     ),
@@ -934,17 +1056,26 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
 class SwiggyTopOfferProductCard extends StatelessWidget {
   final HomeProduct product;
   final VoidCallback onTap;
+  final HomeProductSizeVariant? selectedVariant;
+  final ValueChanged<HomeProductSizeVariant>? onVariantSelected;
 
   const SwiggyTopOfferProductCard({
     super.key,
     required this.product,
     required this.onTap,
+    this.selectedVariant,
+    this.onVariantSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    final num price = product.price ?? 0;
-    final num oldPrice = product.oldprice ?? 0;
+    final cartProv = Provider.of<CartScreenProvider>(context);
+    final HomeProductSizeVariant? activeVariant =
+        resolveActiveHomeVariant(product, cartProv, selectedVariant);
+    final num price = activeVariant?.price ?? product.price ?? 0;
+    final num oldPrice = activeVariant?.oldPrice ?? product.oldprice ?? 0;
+    final int? effectiveAttrId =
+        activeVariant?.attributeId ?? product.attributeId;
     final bool hasDiscount = oldPrice > price && price > 0;
     final int discountPct =
         hasDiscount ? (((oldPrice - price) / oldPrice) * 100).round() : 0;
@@ -1019,12 +1150,10 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                     Positioned(
                       top: 6,
                       left: 6,
-                      child: Consumer<CartScreenProvider>(
-                        builder: (context, cProv, _) {
-                          final int cQty = cProv.getProductAttributeCartQty(
-                            product.id ?? 0,
-                            attributeId: product.attributeId,
-                          );
+                      child: Builder(
+                        builder: (context) {
+                          final int cQty =
+                              cartProv.getProductCartQty(product.id ?? 0);
                           if (cQty > 0) {
                             return Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1210,8 +1339,14 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                       ProductCartStepperButton(
                         productId: product.id ?? 0,
                         brandId: product.brandId?.toString() ?? '1',
-                        attributeId: product.attributeId?.toString(),
+                        attributeId: effectiveAttrId?.toString(),
                         isCompact: true,
+                        onAddTap: () => showHomeProductSizePicker(
+                          context,
+                          product: product,
+                          selectedAttributeId: effectiveAttrId,
+                          onVariantSelected: onVariantSelected,
+                        ),
                       ),
                     ],
                   ),

@@ -741,9 +741,7 @@ class _CartScreenState extends State<CartScreen> {
             child: Row(
               children: otherSizes.map((attr) {
                 final String priceText = '₹${attr.price.toStringAsFixed(2)}';
-                final String label = attr.color.isNotEmpty && attr.color != 'Standard'
-                    ? '${attr.packSize} (${attr.color})'
-                    : attr.packSize;
+                final String label = attr.packSize;
                 return Container(
                   margin: const EdgeInsets.only(right: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
