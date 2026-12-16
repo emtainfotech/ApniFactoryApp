@@ -32,6 +32,23 @@ class MainActivity : FlutterActivity() {
                     NotificationScheduler.markSeenUpTo(applicationContext, maxId)
                     result.success(true)
                 }
+                "getAppVersion" -> {
+                    try {
+                        val pInfo = packageManager.getPackageInfo(packageName, 0)
+                        val vCode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                            pInfo.longVersionCode
+                        } else {
+                            @Suppress("DEPRECATION")
+                            pInfo.versionCode.toLong()
+                        }
+                        result.success(mapOf(
+                            "versionCode" to vCode,
+                            "versionName" to (pInfo.versionName ?: "")
+                        ))
+                    } catch (e: Exception) {
+                        result.success(mapOf("versionCode" to 0L, "versionName" to ""))
+                    }
+                }
                 else -> result.notImplemented()
             }
         }

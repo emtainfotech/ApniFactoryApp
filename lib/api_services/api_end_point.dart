@@ -13,6 +13,7 @@ class ApiEndPoint {
   static String get whatsappTemplatesApi => '${baseUrl}whatsapp/templates';
   static String get sendWhatsappTemplateApi => '${baseUrl}whatsapp/send-template';
   static String get homeScreenApi => '${baseUrl}homescreen';
+  static String get appVersionApi => '${baseUrl}app-version';
   static String get randomProductsApi => '${baseUrl}randomproducts';
   static String get searchApi => '${baseUrl}search';
   static String get categoryScreenApi => '${baseUrl}categoryscreen?';

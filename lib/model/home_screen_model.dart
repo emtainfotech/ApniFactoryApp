@@ -115,6 +115,7 @@ class Data {
   List<HomeProduct>? moreProducts;
   List<HomeCompany>? companies;
   List<HomeSubcategory>? subcategories;
+  AppUpdateConfig? appUpdate;
 
   Data(
       {this.slider,
@@ -128,7 +129,8 @@ class Data {
       this.categoryCarousels,
       this.moreProducts,
       this.companies,
-      this.subcategories});
+      this.subcategories,
+      this.appUpdate});
 
   Data.fromJson(Map<String, dynamic> json) {
     if (json['slider'] != null) {
@@ -197,6 +199,11 @@ class Data {
       json['more_products'].forEach((v) {
         moreProducts!.add(new HomeProduct.fromJson(v));
       });
+    }
+
+    if (json['app_update'] is Map) {
+      appUpdate = AppUpdateConfig.fromJson(
+          Map<String, dynamic>.from(json['app_update']));
     }
   }
 
@@ -540,5 +547,52 @@ class HomeSubcategory {
       'image': image,
       'maincategory_id': maincategoryId,
     };
+  }
+}
+
+class AppUpdateConfig {
+  final bool updateEnabled;
+  final bool forceUpdate;
+  final int latestVersionCode;
+  final String latestVersionName;
+  final String title;
+  final String message;
+  final String playStoreUrl;
+
+  const AppUpdateConfig({
+    this.updateEnabled = false,
+    this.forceUpdate = false,
+    this.latestVersionCode = 0,
+    this.latestVersionName = '',
+    this.title = 'New Update Available!',
+    this.message =
+        'A newer version of Apni Factory is available on Google Play Store.',
+    this.playStoreUrl =
+        'https://play.google.com/store/apps/details?id=com.app.apnifactory',
+  });
+
+  factory AppUpdateConfig.fromJson(Map<String, dynamic> json) {
+    bool parseBool(dynamic v) {
+      if (v is bool) return v;
+      final s = v?.toString().trim().toLowerCase() ?? '';
+      return s == '1' || s == 'true' || s == 'yes' || s == 'on';
+    }
+
+    return AppUpdateConfig(
+      updateEnabled: parseBool(json['update_enabled']),
+      forceUpdate: parseBool(json['force_update']),
+      latestVersionCode: int.tryParse('${json['latest_version_code'] ?? 0}') ?? 0,
+      latestVersionName: json['latest_version_name']?.toString().trim() ?? '',
+      title: (json['title']?.toString().trim().isNotEmpty == true)
+          ? json['title'].toString().trim()
+          : 'New Update Available!',
+      message: (json['message']?.toString().trim().isNotEmpty == true)
+          ? json['message'].toString().trim()
+          : 'A newer version of Apni Factory is available on Google Play Store.',
+      playStoreUrl:
+          (json['play_store_url']?.toString().trim().isNotEmpty == true)
+              ? json['play_store_url'].toString().trim()
+              : 'https://play.google.com/store/apps/details?id=com.app.apnifactory',
+    );
   }
 }

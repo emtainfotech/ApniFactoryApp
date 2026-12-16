@@ -6,6 +6,7 @@ import 'package:apni_factory/provider/wishlist_screen_provider.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/textstyle.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
+import 'package:apni_factory/res/widgets/app_update_dialog.dart';
 import 'package:apni_factory/res/widgets/global_cart_container.dart';
 import 'package:apni_factory/res/widgets/swiggy_home_widgets.dart';
 import 'package:apni_factory/res/widgets/product_cart_stepper_button.dart';
@@ -83,7 +84,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final homeProv = Provider.of<HomeScreenProvider>(context, listen: false);
       final cartProv = Provider.of<CartScreenProvider>(context, listen: false);
 
-      homeProv.homeScreen(context: context);
+      homeProv.homeScreen(context: context).then((_) {
+        if (mounted) {
+          AppUpdateChecker.checkAndPrompt(
+            context,
+            homeConfig: homeProv.homeScreenModel?.data?.appUpdate,
+          );
+        }
+      });
       homeProv.getAddressList(context: context);
       cartProv.userCart(context: context);
       homeProv.stateDropDown(context: context);
