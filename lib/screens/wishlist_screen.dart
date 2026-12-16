@@ -142,6 +142,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
     num price = 0;
     num oldPrice = 0;
     String packSize = "";
+    int? packPcs;
     String colorName = "";
     int? attrId;
 
@@ -162,6 +163,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
         sizeOptions.add(ProductPackOption(
           attributeId: a.id,
           packSize: pLabel,
+          packPcs: a.packPcs,
           price: a.price ?? 0,
           oldPrice: a.oldprice,
         ));
@@ -178,6 +180,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
       price = target.price ?? 0;
       oldPrice = target.oldprice ?? 0;
       attrId = target.id;
+      packPcs = target.packPcs;
       final String resolvedPack = (target.packSize ?? '').trim();
       final String rawQty = (target.quantity ?? '').trim();
       if (resolvedPack.isNotEmpty) {
@@ -396,7 +399,8 @@ class _WishlistScreenState extends State<WishlistScreen> {
                               ),
                               child: Text(
                                 [
-                                  if (packSize.isNotEmpty) packSize,
+                                  if (packSize.isNotEmpty)
+                                    formatPackSizeWithPcs(packSize, packPcs),
                                   if (colorName.isNotEmpty) colorName,
                                 ].join(' • '),
                                 style: GoogleFonts.poppins(

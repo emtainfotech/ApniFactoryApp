@@ -97,6 +97,7 @@ class Attribute {
   String? colorName;
   String? quantity;
   String? packSize;
+  int? packPcs;
   num? oldprice;
   num? price;
   String? createdAt;
@@ -109,6 +110,7 @@ class Attribute {
       this.colorName,
       this.quantity,
       this.packSize,
+      this.packPcs,
       this.oldprice,
       this.price,
       this.createdAt,
@@ -121,6 +123,7 @@ class Attribute {
     colorName = json['color_name']?.toString();
     quantity = json['quantity']?.toString();
     packSize = json['pack_size']?.toString();
+    packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
     oldprice = json['oldprice'] != null ? num.tryParse(json['oldprice'].toString()) : null;
     price = json['price'] != null ? num.tryParse(json['price'].toString()) : null;
     createdAt = json['created_at']?.toString();

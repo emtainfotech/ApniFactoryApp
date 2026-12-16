@@ -25,7 +25,16 @@ class AppAssetImage {
   static String buildStorageImageUrl(String? raw) {
     if (raw == null || raw.trim().isEmpty) return '';
     String clean = raw.trim();
-    if (clean == 'default.png' || clean == 'null' || clean == 'NA') return '';
+    final String lowerClean = clean.toLowerCase();
+    if (lowerClean == 'default.png' ||
+        lowerClean == 'default.jpg' ||
+        lowerClean == 'null' ||
+        lowerClean == 'na' ||
+        lowerClean.endsWith('/default.png') ||
+        lowerClean.endsWith('/default.jpg') ||
+        lowerClean.endsWith('/apni-factory-3.png')) {
+      return '';
+    }
 
     String base = imageBaseUrl;
     if (!base.endsWith('/')) base += '/';

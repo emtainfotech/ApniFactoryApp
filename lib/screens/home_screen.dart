@@ -10,6 +10,7 @@ import 'package:apni_factory/res/widgets/app_update_dialog.dart';
 import 'package:apni_factory/res/widgets/global_cart_container.dart';
 import 'package:apni_factory/res/widgets/swiggy_home_widgets.dart';
 import 'package:apni_factory/res/widgets/product_cart_stepper_button.dart';
+import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
 import 'package:apni_factory/res/widgets/personal_add_address_widget.dart';
 import 'package:apni_factory/screens/category_screen.dart';
 import 'package:apni_factory/screens/company_page_screen.dart';
@@ -1424,6 +1425,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         activeVariant?.attributeId ?? product.attributeId;
     final String displayPackSize =
         (activeVariant?.packSize ?? product.packSize ?? '').trim();
+    final int? displayPackPcs = activeVariant?.packPcs ?? product.packPcs;
+    final String sizeWithPcsLabel =
+        formatPackSizeWithPcs(displayPackSize, displayPackPcs);
     final String shadeHex = (product.colorHex ?? '').trim();
     final String shadeImg = (product.hexcodeImage ?? '').trim();
     final bool hasShadeSwatch =
@@ -1472,12 +1476,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       child: ClipRRect(
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
                         child: Padding(
-                          padding: const EdgeInsets.all(4),
+                          padding: const EdgeInsets.all(6),
                           child: SizedBox.expand(
                             child: AppNetworkImage(
                               imageUrl: product.image,
-                              width: isGrid ? 200 : 155,
-                              height: 140,
+                              width: isGrid ? 240 : 180,
+                              height: 200,
                               fit: BoxFit.contain,
                               fallbackIcon: Icons.format_paint_outlined,
                             ),
@@ -1709,7 +1713,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (displayPackSize.isNotEmpty || variants.isNotEmpty) ...[
+                        if (sizeWithPcsLabel.isNotEmpty || variants.isNotEmpty) ...[
                           const SizedBox(height: 3),
                           GestureDetector(
                             onTap: () => showHomeProductSizePicker(
@@ -1743,8 +1747,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      displayPackSize.isNotEmpty
-                                          ? displayPackSize
+                                      sizeWithPcsLabel.isNotEmpty
+                                          ? sizeWithPcsLabel
                                           : '${variants.length} Sizes',
                                       style: GoogleFonts.poppins(
                                         fontSize: 8.5,

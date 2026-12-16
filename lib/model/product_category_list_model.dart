@@ -79,14 +79,16 @@ class Data {
 class ProductSizeVariant {
   int? attributeId;
   String? packSize;
+  int? packPcs;
   num? price;
   num? oldPrice;
 
-  ProductSizeVariant({this.attributeId, this.packSize, this.price, this.oldPrice});
+  ProductSizeVariant({this.attributeId, this.packSize, this.packPcs, this.price, this.oldPrice});
 
   ProductSizeVariant.fromJson(Map<String, dynamic> json) {
     attributeId = int.tryParse('${json['attribute_id'] ?? json['attributeid'] ?? ''}');
     packSize = json['pack_size']?.toString();
+    packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
     price = num.tryParse('${json['price'] ?? ''}');
     oldPrice = num.tryParse('${json['oldprice'] ?? ''}');
   }
@@ -95,6 +97,7 @@ class ProductSizeVariant {
     return {
       'attribute_id': attributeId,
       'pack_size': packSize,
+      'pack_pcs': packPcs,
       'price': price,
       'oldprice': oldPrice,
     };
@@ -114,6 +117,7 @@ class Product {
   String? colorid;
   int? attributeId;
   String? packSize;
+  int? packPcs;
   List<ProductSizeVariant> attributes = [];
 
   Product(
@@ -129,6 +133,7 @@ class Product {
       this.colorid,
       this.attributeId,
       this.packSize,
+      this.packPcs,
       List<ProductSizeVariant>? attributes})
       : attributes = attributes ?? [];
 
@@ -145,6 +150,7 @@ class Product {
     colorid = json['colorid']?.toString();
     attributeId = int.tryParse('${json['attribute_id'] ?? json['attributeid'] ?? ''}');
     packSize = json['pack_size']?.toString();
+    packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
     if (json['attributes'] is List) {
       attributes = (json['attributes'] as List)
           .whereType<Map>()

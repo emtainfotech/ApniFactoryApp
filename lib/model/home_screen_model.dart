@@ -275,12 +275,14 @@ class CategoryCarousel {
 class HomeProductSizeVariant {
   int? attributeId;
   String? packSize;
+  int? packPcs;
   num? price;
   num? oldPrice;
 
   HomeProductSizeVariant({
     this.attributeId,
     this.packSize,
+    this.packPcs,
     this.price,
     this.oldPrice,
   });
@@ -288,6 +290,7 @@ class HomeProductSizeVariant {
   HomeProductSizeVariant.fromJson(Map<String, dynamic> json) {
     attributeId = int.tryParse('${json['attribute_id'] ?? json['attributeid'] ?? ''}');
     packSize = json['pack_size']?.toString();
+    packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
     price = num.tryParse('${json['price'] ?? ''}');
     oldPrice = num.tryParse('${json['oldprice'] ?? ''}');
   }
@@ -296,6 +299,7 @@ class HomeProductSizeVariant {
     return {
       'attribute_id': attributeId,
       'pack_size': packSize,
+      'pack_pcs': packPcs,
       'price': price,
       'oldprice': oldPrice,
     };
@@ -322,6 +326,7 @@ class HomeProduct {
   String? colorHex;
   String? hexcodeImage;
   String? packSize;
+  int? packPcs;
   int? attributeId;
   List<HomeProductSizeVariant> attributes = [];
 
@@ -345,6 +350,7 @@ class HomeProduct {
     this.colorHex,
     this.hexcodeImage,
     this.packSize,
+    this.packPcs,
     this.attributeId,
     List<HomeProductSizeVariant>? attributes,
   }) : attributes = attributes ?? [];
@@ -369,6 +375,7 @@ class HomeProduct {
     colorHex = json['hexcode'] ?? json['hex_code'] ?? json['color_hex'] ?? json['color'];
     hexcodeImage = json['hexcode_image']?.toString();
     packSize = json['pack_size'];
+    packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
     attributeId = int.tryParse('${json['attribute_id'] ?? ''}');
     if (json['attributes'] is List) {
       attributes = (json['attributes'] as List)

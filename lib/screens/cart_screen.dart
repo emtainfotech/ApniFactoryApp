@@ -5,6 +5,7 @@ import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/add_address_widget.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
+import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
 import 'package:apni_factory/screens/Coupon_offer_screen.dart';
 import 'package:apni_factory/screens/brand_page_screen.dart';
 import 'package:apni_factory/screens/description_page_screen.dart';
@@ -741,7 +742,8 @@ class _CartScreenState extends State<CartScreen> {
             child: Row(
               children: otherSizes.map((attr) {
                 final String priceText = '₹${attr.price.toStringAsFixed(2)}';
-                final String label = attr.packSize;
+                final String label =
+                    formatPackSizeWithPcs(attr.packSize, attr.packPcs);
                 return Container(
                   margin: const EdgeInsets.only(right: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),

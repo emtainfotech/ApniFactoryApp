@@ -29,15 +29,31 @@ String stripParenthesizedColor(String rawName, [String? rawColor]) {
   return name;
 }
 
+/// Formats a pack size label with its BoxPacking piece count cleanly (e.g. "900 ML BASES • 6 Pcs").
+String formatPackSizeWithPcs(String packSize, int? packPcs) {
+  final String cleanSize = packSize.trim();
+  final int pcs = packPcs ?? 0;
+  if (cleanSize.isEmpty) {
+    return pcs > 0 ? '$pcs ${pcs == 1 ? 'Pc' : 'Pcs'}' : '';
+  }
+  if (pcs <= 0) return cleanSize;
+  if (RegExp(r'\b\d+\s*pc', caseSensitive: false).hasMatch(cleanSize)) {
+    return cleanSize;
+  }
+  return '$cleanSize • $pcs ${pcs == 1 ? 'Pc' : 'Pcs'}';
+}
+
 class ProductPackOption {
   final int? attributeId;
   final String packSize;
+  final int? packPcs;
   final num price;
   final num? oldPrice;
 
   const ProductPackOption({
     this.attributeId,
     required this.packSize,
+    this.packPcs,
     required this.price,
     this.oldPrice,
   });
@@ -145,8 +161,9 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
     _activeAttrId = widget.selectedAttributeId ??
         (_options.isNotEmpty ? _options.first.attributeId : null);
 
-    if (_options.isEmpty && widget.productId > 0) {
-      _loading = true;
+    if (widget.productId > 0 &&
+        (_options.isEmpty || _options.any((o) => o.packPcs == null))) {
+      _loading = _options.isEmpty;
       WidgetsBinding.instance.addPostFrameCallback((_) => _fetchOptions());
     }
   }
@@ -175,14 +192,17 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
         loaded.add(ProductPackOption(
           attributeId: aid,
           packSize: label,
+          packPcs: a.quantity,
           price: a.price ?? 0,
           oldPrice: a.oldprice,
         ));
       }
       setState(() {
-        _options = loaded;
-        if (_activeAttrId == null && loaded.isNotEmpty) {
-          _activeAttrId = loaded.first.attributeId;
+        if (loaded.isNotEmpty || _options.isEmpty) {
+          _options = loaded;
+        }
+        if (_activeAttrId == null && _options.isNotEmpty) {
+          _activeAttrId = _options.first.attributeId;
         }
         _loading = false;
       });
@@ -465,6 +485,32 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
+                                          if ((opt.packPcs ?? 0) > 0) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1.5),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFEFF6FF),
+                                                borderRadius:
+                                                    BorderRadius.circular(5),
+                                                border: Border.all(
+                                                    color: const Color(
+                                                        0xFFBFDBFE)),
+                                              ),
+                                              child: Text(
+                                                '${opt.packPcs} ${opt.packPcs == 1 ? 'Pc' : 'Pcs'} / Pack',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      const Color(0xFF1D4ED8),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                           if (hasDiscount &&
                                               discountPct > 0) ...[
                                             const SizedBox(width: 6),

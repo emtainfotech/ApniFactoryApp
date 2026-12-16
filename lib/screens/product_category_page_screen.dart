@@ -633,6 +633,9 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
     final int? effectiveAttrId = activeVariant?.attributeId ?? prod.attributeId;
     final String displaySize =
         (activeVariant?.packSize ?? prod.packSize ?? '').toString().trim();
+    final int? displayPcs = activeVariant?.packPcs ?? prod.packPcs;
+    final String sizeWithPcs =
+        formatPackSizeWithPcs(displaySize, displayPcs);
 
     final String shadeHex = (prod.hexcode ?? '').toString().trim();
     final String shadeImage = (prod.hexcodeImage ?? '').toString().trim();
@@ -827,7 +830,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                             ],
                           ),
                         ],
-                        if (displaySize.isNotEmpty || variants.isNotEmpty) ...[
+                        if (sizeWithPcs.isNotEmpty || variants.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           GestureDetector(
                             onTap: openAllSizesPopup,
@@ -850,8 +853,8 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      displaySize.isNotEmpty
-                                          ? displaySize
+                                      sizeWithPcs.isNotEmpty
+                                          ? sizeWithPcs
                                           : '${variants.length} Sizes',
                                       style: GoogleFonts.poppins(
                                         fontSize: 9.5,
@@ -939,6 +942,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
               packSize: (v.packSize ?? '').trim().isNotEmpty
                   ? v.packSize!.trim()
                   : 'Standard Pack',
+              packPcs: v.packPcs,
               price: v.price ?? 0,
               oldPrice: v.oldPrice,
             ))
@@ -962,6 +966,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
           orElse: () => ProductSizeVariant(
             attributeId: opt.attributeId,
             packSize: opt.packSize,
+            packPcs: opt.packPcs,
             price: opt.price,
             oldPrice: opt.oldPrice,
           ),

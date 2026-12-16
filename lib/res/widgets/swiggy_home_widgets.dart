@@ -103,6 +103,7 @@ Future<void> showHomeProductSizePicker(
             packSize: (v.packSize ?? '').trim().isNotEmpty
                 ? v.packSize!.trim()
                 : 'Standard Pack',
+            packPcs: v.packPcs,
             price: v.price ?? 0,
             oldPrice: v.oldPrice,
           ))
@@ -136,6 +137,7 @@ Future<void> showHomeProductSizePicker(
         orElse: () => HomeProductSizeVariant(
           attributeId: opt.attributeId,
           packSize: opt.packSize,
+          packPcs: opt.packPcs,
           price: opt.price,
           oldPrice: opt.oldPrice,
         ),
@@ -583,6 +585,9 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
         activeVariant?.attributeId ?? product.attributeId;
     final String displayPackSize =
         (activeVariant?.packSize ?? product.packSize ?? '').trim();
+    final int? displayPackPcs = activeVariant?.packPcs ?? product.packPcs;
+    final String sizeWithPcsLabel =
+        formatPackSizeWithPcs(displayPackSize, displayPackPcs);
     final bool hasDiscount = oldPrice > price && price > 0;
     final int discountPct =
         hasDiscount ? (((oldPrice - price) / oldPrice) * 100).round() : 0;
@@ -817,7 +822,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                           ),
                         ),
                         const Spacer(),
-                        if (displayPackSize.isNotEmpty ||
+                        if (sizeWithPcsLabel.isNotEmpty ||
                             product.attributes.isNotEmpty)
                           GestureDetector(
                             onTap: () => showHomeProductSizePicker(
@@ -840,14 +845,18 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    displayPackSize.isNotEmpty
-                                        ? displayPackSize
-                                        : '${product.attributes.length} Sizes',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.primaryColor,
+                                  Flexible(
+                                    child: Text(
+                                      sizeWithPcsLabel.isNotEmpty
+                                          ? sizeWithPcsLabel
+                                          : '${product.attributes.length} Sizes',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primaryColor,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   const SizedBox(width: 2),

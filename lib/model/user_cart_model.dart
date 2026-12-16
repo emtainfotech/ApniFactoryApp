@@ -177,6 +177,7 @@ class AvailableAttribute {
   final int id;
   final int productId;
   final String packSize;
+  final int? packPcs;
   final num price;
   final String color;
 
@@ -184,6 +185,7 @@ class AvailableAttribute {
     required this.id,
     required this.productId,
     required this.packSize,
+    this.packPcs,
     required this.price,
     required this.color,
   });
@@ -193,6 +195,7 @@ class AvailableAttribute {
       id: json['id'] is int ? json['id'] : int.tryParse('${json['id'] ?? ''}') ?? 0,
       productId: json['product_id'] is int ? json['product_id'] : int.tryParse('${json['product_id'] ?? ''}') ?? 0,
       packSize: json['pack_size']?.toString() ?? '1 Unit',
+      packPcs: int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}'),
       price: num.tryParse('${json['price'] ?? ''}') ?? (json['price'] is num ? json['price'] : 0),
       color: json['color']?.toString() ?? '',
     );
@@ -203,6 +206,7 @@ class AvailableAttribute {
       'id': id,
       'product_id': productId,
       'pack_size': packSize,
+      'pack_pcs': packPcs,
       'price': price,
       'color': color,
     };
