@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'package:apni_factory/provider/your_profile_screen_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
+import 'package:apni_factory/utils/cross_file_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
@@ -429,16 +429,13 @@ class _YourProfileScreenState extends State<YourProfileScreen> {
         AppAssetImage.buildStorageImageUrl(provider.getProfileModel?.data?.image);
 
     if (provider.image != null) {
-      final File localFile = File(provider.image!.path);
-      if (localFile.existsSync() && localFile.lengthSync() > 0) {
-        return Image.file(
-          localFile,
-          width: 96,
-          height: 96,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildInitialAvatar(initial),
-        );
-      }
+      return CrossFileImage(
+        file: provider.image!,
+        width: 96,
+        height: 96,
+        fit: BoxFit.cover,
+        errorBuilder: () => _buildInitialAvatar(initial),
+      );
     }
     if (serverImg.isNotEmpty) {
       return AppNetworkImage(

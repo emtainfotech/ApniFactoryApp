@@ -1,5 +1,4 @@
 import 'dart:developer';
-import 'dart:io';
 import 'package:apni_factory/api_services/creator_api_services.dart';
 import 'package:apni_factory/model/get_otp_model.dart';
 import 'package:apni_factory/model/get_profile_model.dart';
@@ -380,7 +379,7 @@ class YourProfileScreenProvider extends ChangeNotifier {
         email: cleanEmail,
         mobile: cleanMobile,
         location: cleanLoc,
-        image: image != null ? File(image!.path) : null,
+        image: image,
         gstorpan: cleanGst,
         whatsappNo: cleanWa.isNotEmpty ? cleanWa : cleanMobile,
       );

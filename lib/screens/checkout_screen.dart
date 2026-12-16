@@ -10,9 +10,8 @@ import 'package:apni_factory/res/widgets/round_button.dart';
 import 'package:apni_factory/screens/payment_failure_screen.dart';
 import 'package:apni_factory/screens/payment_successful_screen.dart';
 import 'package:apni_factory/shared_pref.dart';
+import 'package:apni_factory/utils/payu_bridge.dart';
 import 'package:flutter/material.dart';
-import 'package:payu_checkoutpro_flutter/PayUConstantKeys.dart';
-import 'package:payu_checkoutpro_flutter/payu_checkoutpro_flutter.dart';
 import 'package:provider/provider.dart';
 import '../res/asset_image.dart';
 import '../res/colors.dart';
@@ -27,7 +26,7 @@ class CheckOutScreen extends StatefulWidget {
 }
 
 class _CheckOutScreenState extends State<CheckOutScreen>
-    implements PayUCheckoutProProtocol {
+    implements PayuCallbacks {
   String? serverHash;
   bool _isSubmittingOrder = false;
 
@@ -92,7 +91,7 @@ class _CheckOutScreenState extends State<CheckOutScreen>
   void initState() {
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
       Provider.of<CartScreenProvider>(context, listen: false).checkoutPro =
-          PayUCheckoutProFlutter(this);
+          PayuBridge(this);
       // Provider.of<CheckoutProvider>(context, listen: false)
       //     .getAddress(context: context);
     });
@@ -345,24 +344,6 @@ class _CheckOutScreenState extends State<CheckOutScreen>
                                         (hashParameter.txnid ?? '').trim();
                                     final String amount =
                                         (hashParameter.amount ?? '0.00').trim();
-                                    final String productInfo =
-                                        (hashParameter.productinfo ?? '')
-                                                .trim()
-                                                .isNotEmpty
-                                            ? hashParameter.productinfo!.trim()
-                                            : "Order_$txnId";
-                                    final String firstName =
-                                        (hashParameter.firstname ?? '')
-                                                .trim()
-                                                .isNotEmpty
-                                            ? hashParameter.firstname!.trim()
-                                            : "Buyer";
-                                    final String email =
-                                        (hashParameter.email ?? '')
-                                                .trim()
-                                                .isNotEmpty
-                                            ? hashParameter.email!.trim()
-                                            : "buyer@apnifactory.com";
                                     final String surl =
                                         (orderModel.surl ?? '').trim().isNotEmpty
                                             ? orderModel.surl!.trim()
@@ -392,49 +373,12 @@ class _CheckOutScreenState extends State<CheckOutScreen>
                                       return;
                                     }
 
-                                    final String userCred =
-                                        "$merchantKey:$email";
-
-                                    provider.checkoutPro.openCheckoutScreen(
-                                      payUPaymentParams: {
-                                        PayUPaymentParamKey.key: merchantKey,
-                                        PayUPaymentParamKey.userCredential:
-                                            userCred,
-                                        PayUPaymentParamKey.transactionId:
-                                            txnId,
-                                        PayUPaymentParamKey.amount: amount,
-                                        PayUPaymentParamKey.productInfo:
-                                            productInfo,
-                                        PayUPaymentParamKey.firstName:
-                                            firstName,
-                                        PayUPaymentParamKey.email: email,
-                                        PayUPaymentParamKey.phone: phone,
-                                        PayUPaymentParamKey.ios_surl: surl,
-                                        PayUPaymentParamKey.ios_furl: furl,
-                                        PayUPaymentParamKey.android_surl: surl,
-                                        PayUPaymentParamKey.android_furl: furl,
-                                        PayUPaymentParamKey.environment:
-                                            resolvedEnv,
-                                        PayUPaymentParamKey.additionalParam: {
-                                          PayUAdditionalParamKeys.udf1:
-                                              (hashParameter.udf1 ?? "")
-                                                  .toString(),
-                                          PayUAdditionalParamKeys.udf2:
-                                              (hashParameter.udf2 ?? "")
-                                                  .toString(),
-                                          PayUAdditionalParamKeys.udf3:
-                                              (hashParameter.udf3 ?? "")
-                                                  .toString(),
-                                          PayUAdditionalParamKeys.udf4: "",
-                                          PayUAdditionalParamKeys.udf5: "",
-                                        },
-                                      },
-                                      payUCheckoutProConfig: {
-                                        PayUCheckoutProConfigKeys.merchantName:
-                                            "Apni Factory",
-                                        "showExitConfirmationOnPaymentScreen":
-                                            true,
-                                      },
+                                    provider.checkoutPro.openCheckout(
+                                      orderModel: orderModel,
+                                      phone: phone,
+                                      surl: surl,
+                                      furl: furl,
+                                      environment: resolvedEnv,
                                     );
                                   } finally {
                                     if (mounted) {

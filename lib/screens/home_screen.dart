@@ -25,7 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'package:apni_factory/utils/web_view_bridge.dart';
 import '../res/asset_image.dart';
 import '../utils.dart';
 
@@ -3363,25 +3363,7 @@ class _BannerExternalLinkScreen extends StatefulWidget {
 }
 
 class _BannerExternalLinkScreenState extends State<_BannerExternalLinkScreen> {
-  late final WebViewController _controller;
   bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageFinished: (_) {
-            if (mounted) {
-              setState(() => _isLoading = false);
-            }
-          },
-        ),
-      )
-      ..loadRequest(Uri.parse(widget.url));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -3400,7 +3382,14 @@ class _BannerExternalLinkScreenState extends State<_BannerExternalLinkScreen> {
       ),
       body: Stack(
         children: [
-          WebViewWidget(controller: _controller),
+          CrossPlatformWebView(
+            url: widget.url,
+            onPageFinished: () {
+              if (mounted) {
+                setState(() => _isLoading = false);
+              }
+            },
+          ),
           if (_isLoading)
             const Center(
               child: CircularProgressIndicator(color: AppColors.primaryColor),

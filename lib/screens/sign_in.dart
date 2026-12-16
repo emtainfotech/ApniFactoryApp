@@ -185,30 +185,33 @@ class _SignInScreenState extends State<SignInScreen> {
                                               ]
                                             : null,
                                       ),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.lock_outline_rounded,
-                                            size: 15,
-                                            color: !provider.isOtpLoginMode
-                                                ? const Color(0xFF0F172A)
-                                                : const Color(0xFF64748B),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            "Password",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 12,
-                                              fontWeight: !provider.isOtpLoginMode
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              Icons.lock_outline_rounded,
+                                              size: 15,
                                               color: !provider.isOtpLoginMode
                                                   ? const Color(0xFF0F172A)
                                                   : const Color(0xFF64748B),
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              "Password",
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 12,
+                                                fontWeight: !provider.isOtpLoginMode
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: !provider.isOtpLoginMode
+                                                    ? const Color(0xFF0F172A)
+                                                    : const Color(0xFF64748B),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -233,30 +236,33 @@ class _SignInScreenState extends State<SignInScreen> {
                                               ]
                                             : null,
                                       ),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.chat_rounded,
-                                            size: 15,
-                                            color: provider.isOtpLoginMode
-                                                ? const Color(0xFF16A34A)
-                                                : const Color(0xFF64748B),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            "WhatsApp OTP",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 12,
-                                              fontWeight: provider.isOtpLoginMode
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              Icons.chat_rounded,
+                                              size: 15,
                                               color: provider.isOtpLoginMode
-                                                  ? const Color(0xFF15803D)
+                                                  ? const Color(0xFF16A34A)
                                                   : const Color(0xFF64748B),
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              "WhatsApp OTP",
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 12,
+                                                fontWeight: provider.isOtpLoginMode
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: provider.isOtpLoginMode
+                                                    ? const Color(0xFF15803D)
+                                                    : const Color(0xFF64748B),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -681,22 +687,31 @@ class _SignInScreenState extends State<SignInScreen> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _buildAssuranceItem(Icons.verified_user_outlined, "Verified GST"),
-                          Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
-                          _buildAssuranceItem(Icons.local_shipping_outlined, "Direct Dispatch"),
-                          Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
-                          _buildAssuranceItem(Icons.security_outlined, "Secure Checkout"),
-                        ],
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _buildAssuranceItem(Icons.verified_user_outlined, "Verified GST"),
+                            const SizedBox(width: 10),
+                            Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
+                            const SizedBox(width: 10),
+                            _buildAssuranceItem(Icons.local_shipping_outlined, "Direct Dispatch"),
+                            const SizedBox(width: 10),
+                            Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
+                            const SizedBox(width: 10),
+                            _buildAssuranceItem(Icons.security_outlined, "Secure Checkout"),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 22),
 
                     // Sign Up Prompt Footer
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
                       children: [
                         Text(
                           "Don't have an account?",
@@ -706,7 +721,6 @@ class _SignInScreenState extends State<SignInScreen> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(width: 4),
                         InkWell(
                           onTap: () {
                             Navigator.push(

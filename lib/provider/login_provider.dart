@@ -11,8 +11,8 @@ import 'package:apni_factory/shared_pref.dart';
 import 'package:apni_factory/utils.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class LoginProvider extends ChangeNotifier {
@@ -152,13 +152,9 @@ class LoginProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  FirebaseMessaging? get messaging =>
-      Firebase.apps.isEmpty ? null : FirebaseMessaging.instance;
   Future<String> getDeviceToken() async {
-    final fcm = messaging;
-    if (fcm == null) return '';
-    String? token = await fcm.getToken();
-    return token ?? '';
+    if (kIsWeb) return '';
+    return NotificationServices().getDeviceToken();
   }
 
   Future<void> _completeLoginSession(

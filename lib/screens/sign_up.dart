@@ -540,21 +540,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                       height: 22,
                                       child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                                     )
-                                  : Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          "Create Wholesale Account",
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 14.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                            letterSpacing: 0.2,
+                                  : FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            "Create Wholesale Account",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                              letterSpacing: 0.2,
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
-                                      ],
+                                          const SizedBox(width: 8),
+                                          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                                        ],
+                                      ),
                                     ),
                             ),
                           ),
@@ -565,8 +568,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   const SizedBox(height: 20),
 
                   // Already Have Account Footer
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
                     children: [
                       Text(
                         "Already have an account?",
@@ -576,7 +581,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(width: 4),
                       InkWell(
                         onTap: () {
                           Navigator.push(

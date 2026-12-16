@@ -19,9 +19,8 @@ import 'package:apni_factory/model/update_cart_address_model.dart';
 import 'package:apni_factory/model/user_cart_model.dart';
 import 'package:apni_factory/res/widgets/edit_address_widget.dart';
 import 'package:apni_factory/screens/payment_successful_screen.dart';
+import 'package:apni_factory/utils/payu_bridge.dart';
 import 'package:flutter/material.dart';
-import 'package:payu_checkoutpro_flutter/PayUConstantKeys.dart';
-import 'package:payu_checkoutpro_flutter/payu_checkoutpro_flutter.dart';
 import 'package:apni_factory/utils.dart';
 import '../api_services/creator_api_services.dart';
 import '../utils.dart';
@@ -1084,7 +1083,7 @@ class CartScreenProvider extends ChangeNotifier {
 
   bool loadingorder = false;
   OrderModel? orderModel;
-  late PayUCheckoutProFlutter checkoutPro;
+  late PayuBridge checkoutPro;
   Future<void> order({
     required BuildContext context,
     required double height,

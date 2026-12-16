@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:apni_factory/api_services/return_api_service.dart';
+import 'package:apni_factory/utils/cross_file_image.dart';
 import 'package:apni_factory/model/return_request_model.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/screens/return_status_screen.dart';
@@ -40,7 +39,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
   final TextEditingController _mfgCtrl = TextEditingController();
   final TextEditingController _shadeCtrl = TextEditingController();
 
-  final List<File> _evidenceFiles = [];
+  final List<XFile> _evidenceFiles = [];
   final ImagePicker _picker = ImagePicker();
   late final String _idempotencyKey;
 
@@ -107,7 +106,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
     setState(() {
       for (final x in picked) {
         if (_evidenceFiles.length < 5) {
-          _evidenceFiles.add(File(x.path));
+          _evidenceFiles.add(x);
         }
       }
     });
@@ -120,7 +119,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
     );
     if (picked == null) return;
     setState(() {
-      _evidenceFiles.add(File(picked.path));
+      _evidenceFiles.add(picked);
     });
   }
 
@@ -789,7 +788,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
                           child: isVideo
                               ? const Icon(Icons.play_circle_fill,
                                   color: Colors.black54, size: 32)
-                              : Image.file(f, fit: BoxFit.cover),
+                              : CrossFileImage(file: f, fit: BoxFit.cover),
                         ),
                       ),
                       Positioned(

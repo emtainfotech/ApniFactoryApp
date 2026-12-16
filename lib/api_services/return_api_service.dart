@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:apni_factory/api_services/api_client.dart';
 import 'package:apni_factory/api_services/api_end_point.dart';
@@ -103,7 +103,7 @@ class ReturnApiService {
     String? batchNumber,
     String? mfgDate,
     String? shadeCode,
-    List<File> evidenceFiles = const [],
+    List<XFile> evidenceFiles = const [],
     required String idempotencyKey,
   }) async {
     try {
@@ -127,9 +127,13 @@ class ReturnApiService {
 
       final List<MultipartFile> uploads = [];
       for (final file in evidenceFiles) {
-        uploads.add(await MultipartFile.fromFile(
-          file.path,
-          filename: file.path.split(Platform.pathSeparator).last,
+        final bytes = await file.readAsBytes();
+        final fname = file.name.isNotEmpty
+            ? file.name
+            : file.path.split('/').last.split('\\').last;
+        uploads.add(MultipartFile.fromBytes(
+          bytes,
+          filename: fname.isNotEmpty ? fname : 'evidence.jpg',
         ));
       }
       if (uploads.isNotEmpty) {

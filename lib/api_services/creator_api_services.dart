@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 import 'package:apni_factory/api_services/api_client.dart';
 import 'package:apni_factory/api_services/handle_dio.dart';
 
@@ -510,11 +510,15 @@ class CreatorApiServices {
     String? location,
     required String whatsappNo,
     required String gstorpan,
-    File? image,
+    XFile? image,
   }) async {
     final Dio dio = ApiClient.instance.dio;
     String userLoginId = await SharedPref.getUserLoginId();
-    String imageFileName = image != null ? image.path.split(Platform.pathSeparator).last.split('/').last : "";
+    String imageFileName = image != null
+        ? (image.name.isNotEmpty
+            ? image.name
+            : image.path.split('/').last.split('\\').last)
+        : "";
     final String cleanLocation = (location ?? '').trim().isNotEmpty ? location!.trim() : "Na";
     final Map<String, dynamic> fields = {
       "email": email,
@@ -525,7 +529,11 @@ class CreatorApiServices {
       "gstorpan": gstorpan,
     };
     if (image != null) {
-      fields["image"] = await MultipartFile.fromFile(image.path, filename: imageFileName);
+      final bytes = await image.readAsBytes();
+      fields["image"] = MultipartFile.fromBytes(
+        bytes,
+        filename: imageFileName.isNotEmpty ? imageFileName : 'profile.png',
+      );
     }
     FormData formData = FormData.fromMap(fields);
 

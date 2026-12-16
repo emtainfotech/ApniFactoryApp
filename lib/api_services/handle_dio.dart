@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:apni_factory/api_services/api_client.dart';
 import 'package:apni_factory/screens/network_screen.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class HandleDio {
@@ -14,8 +13,8 @@ class HandleDio {
       return null;
     }
 
-    final bool isOffline = error.error is SocketException ||
-        error.type == DioExceptionType.connectionError;
+    final bool isOffline = error.type == DioExceptionType.connectionError ||
+        (!kIsWeb && error.error.toString().contains('SocketException'));
 
     if (isOffline && context.mounted) {
       Navigator.pushAndRemoveUntil(
