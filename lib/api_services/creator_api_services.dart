@@ -292,8 +292,8 @@ class CreatorApiServices {
     final Dio dio = ApiClient.instance.dio;
 
     FormData formData = FormData.fromMap({
-      "emailmobile": email,
-      "otp": int.tryParse(otp.trim()) ?? otp.trim(),
+      "emailmobile": email.trim(),
+      "otp": otp.trim(),
     });
     try {
       Response response =

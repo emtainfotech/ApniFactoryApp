@@ -118,48 +118,56 @@ class ForgotPasswordProvider extends ChangeNotifier {
 
   Future<void> verifyOtp(double height,
       {required BuildContext context, String? email, String? otp}) async {
-    try {
-      if (email != null && email.isNotEmpty && otp != null && otp.isNotEmpty) {
-        loadingVerifyOtp = true;
+    final cleanEmail = (email ?? '').trim();
+    final cleanOtp = (otp ?? '').trim();
+    if (cleanEmail.isEmpty || cleanOtp.isEmpty) {
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Please enter your mobile number/email and 4-digit OTP.");
+      notifyListeners();
+      return;
+    }
 
-        verifyOtpModel = await CreatorApiServices.verifyOtpDetails(context,
-            email: email, otp: otp);
+    loadingVerifyOtp = true;
+    notifyListeners();
+    try {
+      verifyOtpModel = await CreatorApiServices.verifyOtpDetails(context,
+          email: cleanEmail, otp: cleanOtp);
+
+      if (verifyOtpModel != null &&
+          (verifyOtpModel?.code == 100 || verifyOtpModel?.status == true)) {
+        otpController.clear();
+        isOtpReceived = false;
+        timer?.cancel();
+        Utils.commonSnackBar(context,
+            height: height,
+            message: verifyOtpModel!.msg ?? "OTP verified successfully.");
+        loadingVerifyOtp = false;
         notifyListeners();
 
-        if (verifyOtpModel != null && verifyOtpModel?.code == 100) {
-          otpController.clear();
-          isOtpReceived = false;
-          notifyListeners();
-          timer?.cancel();
-          Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel!.msg.toString());
-          loadingVerifyOtp = false;
-          if (hasListeners) notifyListeners();
-
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => ResetPasswordScreen()),
-          );
-        } else if (verifyOtpModel != null && verifyOtpModel?.code != 100) {
-          loadingVerifyOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel?.msg ?? "Invalid OTP. Please check and try again.");
-          notifyListeners();
-        } else {
-          loadingVerifyOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: "Unable to verify OTP right now. Please try again.");
-          notifyListeners();
-        }
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => ResetPasswordScreen()),
+        );
+      } else if (verifyOtpModel != null) {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: verifyOtpModel?.msg ??
+                "Invalid OTP. Please check and try again.");
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Please enter your mobile number/email and 4-digit OTP.");
-        notifyListeners();
+            height: height,
+            message: "Unable to verify OTP right now. Please try again.");
       }
     } catch (e) {
       log("verify otp error: ${e.toString()}");
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Unable to verify OTP right now. Please try again.");
+    } finally {
+      loadingVerifyOtp = false;
+      notifyListeners();
     }
-    notifyListeners();
   }
 
   bool loadingResetPassword = false;

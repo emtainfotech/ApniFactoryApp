@@ -239,44 +239,45 @@ class SignUpProvider extends ChangeNotifier {
     required BuildContext context,
     String? email,
   }) async {
+    final cleanEmail = (email ?? '').trim();
+    if (cleanEmail.isEmpty) {
+      Utils.commonSnackBar(context,
+          height: height, message: "Please enter a valid email address.");
+      notifyListeners();
+      return;
+    }
+
+    loadingGetEmailOtp = true;
+    notifyListeners();
     try {
-      if (email != null && email.isNotEmpty) {
-        loadingGetEmailOtp = true;
-        notifyListeners();
-        log(email.toString());
-        GetOtpModel? getOtpModel = await CreatorApiServices.getOtpDetails(
-            context,
-            email: email,
-            sendon: "email");
-        notifyListeners();
-
-        if (getOtpModel != null && getOtpModel.code == 100) {
-          isEmailOtpReceived = true;
-          // showOtpTimer();
-          Utils.commonSnackBar(context,
-              height: height, message: getOtpModel.msg.toString());
-          loadingGetEmailOtp = false;
-
-          notifyListeners();
-        } else if (getOtpModel != null && getOtpModel.code != 100) {
-          loadingGetEmailOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: getOtpModel.msg ?? "Unable to send email OTP.");
-          notifyListeners();
-        } else {
-          loadingGetEmailOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: "Unable to send email OTP right now. Please try again.");
-          notifyListeners();
-        }
+      final GetOtpModel? resp = await CreatorApiServices.getOtpDetails(
+        context,
+        email: cleanEmail,
+        sendon: "email",
+      );
+      if (resp != null && (resp.code == 100 || resp.status == true)) {
+        isEmailOtpReceived = true;
+        Utils.commonSnackBar(context,
+            height: height,
+            message: resp.msg ?? "Verification OTP sent to your email.");
+      } else if (resp != null) {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: resp.msg ?? "Unable to send email OTP.");
       } else {
-        Utils.commonSnackBar(context, height: height, message: "Please enter a valid email address.");
-        notifyListeners();
+        Utils.commonSnackBar(context,
+            height: height,
+            message: "Unable to send email OTP right now. Please try again.");
       }
     } catch (e) {
       log("get otp error: ${e.toString()}");
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Unable to send email OTP right now. Please try again.");
+    } finally {
+      loadingGetEmailOtp = false;
+      notifyListeners();
     }
-    notifyListeners();
   }
 
   VerifyOtpModel? verifyOtpModel;
@@ -284,46 +285,49 @@ class SignUpProvider extends ChangeNotifier {
   bool isEmailOtpvVerified = false;
   Future<void> verifyEmailOtp(double height,
       {required BuildContext context, String? email, String? otp}) async {
+    final cleanEmail = (email ?? '').trim();
+    final cleanOtp = (otp ?? '').trim();
+    if (cleanEmail.isEmpty || cleanOtp.isEmpty) {
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Please enter your email address and verification OTP.");
+      notifyListeners();
+      return;
+    }
+
+    loadingVerifyEmailOtp = true;
+    notifyListeners();
     try {
-      if (email != null && email.isNotEmpty && otp != null && otp.isNotEmpty) {
-        loadingVerifyEmailOtp = true;
-        notifyListeners();
-        verifyOtpModel = await CreatorApiServices.verifyOtpDetails(context,
-            email: email, otp: otp);
-        notifyListeners();
+      verifyOtpModel = await CreatorApiServices.verifyOtpDetails(context,
+          email: cleanEmail, otp: cleanOtp);
 
-        if (verifyOtpModel != null && verifyOtpModel?.code == 100) {
-          emailOtpController.clear();
-          isEmailOtpReceived = false;
-          isEmailOtpvVerified = true;
-          notifyListeners();
-          // timer!.cancel();
-          Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel!.msg.toString());
-
-          loadingVerifyEmailOtp = false;
-
-          notifyListeners();
-        } else if (verifyOtpModel != null && verifyOtpModel?.code != 100) {
-          loadingVerifyEmailOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel?.msg ?? "Invalid email OTP. Please check and try again.");
-          notifyListeners();
-        } else {
-          loadingVerifyEmailOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: "Unable to verify email OTP right now. Please try again.");
-          notifyListeners();
-        }
+      if (verifyOtpModel != null &&
+          (verifyOtpModel?.code == 100 || verifyOtpModel?.status == true)) {
+        emailOtpController.clear();
+        isEmailOtpReceived = false;
+        isEmailOtpvVerified = true;
+        Utils.commonSnackBar(context,
+            height: height,
+            message: verifyOtpModel!.msg ?? "OTP verified successfully.");
+      } else if (verifyOtpModel != null) {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: verifyOtpModel?.msg ??
+                "Invalid email OTP. Please check and try again.");
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Please enter your email address and verification OTP.");
-        notifyListeners();
+            height: height,
+            message: "Unable to verify email OTP right now. Please try again.");
       }
     } catch (e) {
       log("verify otp error: ${e.toString()}");
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Unable to verify email OTP right now. Please try again.");
+    } finally {
+      loadingVerifyEmailOtp = false;
+      notifyListeners();
     }
-    notifyListeners();
   }
 
   TextEditingController mobileOtpController = TextEditingController();
@@ -332,94 +336,95 @@ class SignUpProvider extends ChangeNotifier {
   bool loadingGetMobileOtp = false;
   Future<void> getMobileOtp(double height,
       {required BuildContext context, String? mobile}) async {
+    final cleanMobile = (mobile ?? '').trim();
+    if (cleanMobile.isEmpty) {
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Please enter a valid 10-digit WhatsApp mobile number.");
+      notifyListeners();
+      return;
+    }
+
+    loadingGetMobileOtp = true;
+    notifyListeners();
     try {
-      if (mobile != null && mobile.isNotEmpty) {
-        loadingGetMobileOtp = true;
-        notifyListeners();
-        log(mobile.toString());
-        GetOtpModel? getOtpModel = await CreatorApiServices.getOtpDetails(
-            context,
-            email: mobile,
-            sendon: "mobile");
-        notifyListeners();
-
-        if (getOtpModel != null && getOtpModel.code == 100) {
-          isMobileOtpReceived = true;
-          // showOtpTimer();
-          Utils.commonSnackBar(context,
-              height: height, message: getOtpModel.msg.toString());
-          loadingGetMobileOtp = false;
-
-          notifyListeners();
-        } else if (getOtpModel != null && getOtpModel.code != 100) {
-          loadingGetMobileOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: getOtpModel.msg ?? "Unable to send WhatsApp OTP.");
-          notifyListeners();
-        } else {
-          loadingGetMobileOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: "Unable to send WhatsApp OTP right now. Please try again.");
-          notifyListeners();
-        }
+      final GetOtpModel? resp = await CreatorApiServices.getOtpDetails(
+        context,
+        email: cleanMobile,
+        sendon: "mobile",
+      );
+      if (resp != null && (resp.code == 100 || resp.status == true)) {
+        isMobileOtpReceived = true;
+        Utils.commonSnackBar(context,
+            height: height,
+            message: resp.msg ?? "OTP sent to your WhatsApp.");
+      } else if (resp != null) {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: resp.msg ?? "Unable to send WhatsApp OTP.");
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Please enter a valid 10-digit WhatsApp mobile number.");
-        notifyListeners();
+            height: height,
+            message: "Unable to send WhatsApp OTP right now. Please try again.");
       }
     } catch (e) {
       log("get otp error: ${e.toString()}");
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Unable to send WhatsApp OTP right now. Please try again.");
+    } finally {
+      loadingGetMobileOtp = false;
+      notifyListeners();
     }
-    notifyListeners();
   }
 
   bool loadingVerifyMobileOtp = false;
   bool isMobileOtpVerified = false;
   Future<void> verifyMobileOtp(double height,
       {required BuildContext context, String? mobile, String? otp}) async {
+    final cleanMobile = (mobile ?? '').trim();
+    final cleanOtp = (otp ?? '').trim();
+    if (cleanMobile.isEmpty || cleanOtp.isEmpty) {
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Please enter your mobile number and the 4-digit OTP.");
+      notifyListeners();
+      return;
+    }
+
+    loadingVerifyMobileOtp = true;
+    notifyListeners();
     try {
-      if (mobile != null &&
-          mobile.isNotEmpty &&
-          otp != null &&
-          otp.isNotEmpty) {
-        loadingVerifyMobileOtp = true;
-        notifyListeners();
-        verifyOtpModel = await CreatorApiServices.verifyOtpDetails(context,
-            email: mobile, otp: otp);
-        notifyListeners();
+      verifyOtpModel = await CreatorApiServices.verifyOtpDetails(context,
+          email: cleanMobile, otp: cleanOtp);
 
-        if (verifyOtpModel != null && verifyOtpModel?.code == 100) {
-          mobileOtpController.clear();
-          isMobileOtpReceived = false;
-          isMobileOtpVerified = true;
-          notifyListeners();
-          // timer!.cancel();
-          Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel!.msg.toString());
-
-          loadingVerifyMobileOtp = false;
-
-          notifyListeners();
-        } else if (verifyOtpModel != null && verifyOtpModel?.code != 100) {
-          loadingVerifyMobileOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: verifyOtpModel?.msg ?? "Invalid mobile OTP. Please check and try again.");
-          notifyListeners();
-        } else {
-          loadingVerifyMobileOtp = false;
-          Utils.commonSnackBar(context,
-              height: height, message: "Unable to verify mobile OTP right now. Please try again.");
-          notifyListeners();
-        }
+      if (verifyOtpModel != null &&
+          (verifyOtpModel?.code == 100 || verifyOtpModel?.status == true)) {
+        mobileOtpController.clear();
+        isMobileOtpReceived = false;
+        isMobileOtpVerified = true;
+        Utils.commonSnackBar(context,
+            height: height,
+            message: verifyOtpModel!.msg ?? "OTP verified successfully.");
+      } else if (verifyOtpModel != null) {
+        Utils.commonSnackBar(context,
+            height: height,
+            message: verifyOtpModel?.msg ??
+                "Invalid mobile OTP. Please check and try again.");
       } else {
         Utils.commonSnackBar(context,
-            height: height, message: "Please enter your mobile number and the 4-digit OTP.");
-        notifyListeners();
+            height: height,
+            message: "Unable to verify mobile OTP right now. Please try again.");
       }
     } catch (e) {
       log("verify otp error: ${e.toString()}");
+      Utils.commonSnackBar(context,
+          height: height,
+          message: "Unable to verify mobile OTP right now. Please try again.");
+    } finally {
+      loadingVerifyMobileOtp = false;
+      notifyListeners();
     }
-    notifyListeners();
   }
 
   @override

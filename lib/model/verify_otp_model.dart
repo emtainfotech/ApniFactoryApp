@@ -7,17 +7,21 @@ class VerifyOtpModel {
   VerifyOtpModel({this.status, this.code, this.msg, this.data});
 
   VerifyOtpModel.fromJson(Map<String, dynamic> json) {
-    status = json['status'];
-    code = json['code'];
-    msg = json['msg'];
-    data = json['data'] != null ? new Data.fromJson(json['data']) : null;
+    status = json['status'] == true ||
+        json['status']?.toString().toLowerCase() == 'true' ||
+        json['status'] == 1;
+    code = num.tryParse('${json['code'] ?? ''}')?.toInt();
+    msg = json['msg']?.toString();
+    data = json['data'] is Map
+        ? Data.fromJson(Map<String, dynamic>.from(json['data']))
+        : null;
   }
 
   Map<String, dynamic> toJson() {
-    final Map<String, dynamic> data = new Map<String, dynamic>();
-    data['status'] = this.status;
-    data['code'] = this.code;
-    data['msg'] = this.msg;
+    final Map<String, dynamic> data = <String, dynamic>{};
+    data['status'] = status;
+    data['code'] = code;
+    data['msg'] = msg;
     if (this.data != null) {
       data['data'] = this.data!.toJson();
     }
@@ -43,6 +47,7 @@ class Data {
   int? following;
   String? image;
   int? otp;
+  String? otpon;
   String? regby;
 
   Data(
@@ -63,27 +68,29 @@ class Data {
       this.following,
       this.image,
       this.otp,
+      this.otpon,
       this.regby});
 
   Data.fromJson(Map<String, dynamic> json) {
-    id = json['id'];
-    name = json['name'];
-    email = json['email'];
-    mobile = json['mobile'];
-    lastlogin = json['lastlogin'];
-    password = json['password'];
-    type = json['type'];
-    status = json['status'];
-    rememberToken = json['remember_token'];
-    createdAt = json['created_at'];
-    updatedAt = json['updated_at'];
-    deviceid = json['deviceid'];
-    location = json['location'];
-    followers = json['followers'];
-    following = json['following'];
-    image = json['image'];
-    otp = json['otp'];
-    regby = json['regby'];
+    id = num.tryParse('${json['id'] ?? ''}')?.toInt();
+    name = json['name']?.toString();
+    email = json['email']?.toString();
+    mobile = json['mobile']?.toString();
+    lastlogin = json['lastlogin']?.toString();
+    password = json['password']?.toString();
+    type = json['type']?.toString();
+    status = json['status']?.toString();
+    rememberToken = json['remember_token']?.toString();
+    createdAt = json['created_at']?.toString();
+    updatedAt = json['updated_at']?.toString();
+    deviceid = json['deviceid']?.toString();
+    location = json['location']?.toString();
+    followers = num.tryParse('${json['followers'] ?? ''}')?.toInt();
+    following = num.tryParse('${json['following'] ?? ''}')?.toInt();
+    image = json['image']?.toString();
+    otp = num.tryParse('${json['otp'] ?? ''}')?.toInt();
+    otpon = json['otpon']?.toString();
+    regby = json['regby']?.toString();
   }
 
   Map<String, dynamic> toJson() {
