@@ -742,8 +742,8 @@ class _CartScreenState extends State<CartScreen> {
             child: Row(
               children: otherSizes.map((attr) {
                 final String priceText = '₹${attr.price.toStringAsFixed(2)}';
-                final String label =
-                    formatPackSizeWithPcs(attr.packSize, attr.packPcs);
+                final String sizeOnly = attr.packSize.trim();
+                final String boxLine = formatBoxPcsSubtitle(attr.packPcs);
                 return Container(
                   margin: const EdgeInsets.only(right: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -766,14 +766,15 @@ class _CartScreenState extends State<CartScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            label,
-                            style: GoogleFonts.poppins(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF1E293B),
+                          if (sizeOnly.isNotEmpty)
+                            Text(
+                              sizeOnly,
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF1E293B),
+                              ),
                             ),
-                          ),
                           Text(
                             priceText,
                             style: GoogleFonts.poppins(
@@ -782,6 +783,15 @@ class _CartScreenState extends State<CartScreen> {
                               color: const Color(0xFF15803D),
                             ),
                           ),
+                          if (boxLine.isNotEmpty)
+                            Text(
+                              boxLine,
+                              style: GoogleFonts.poppins(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF6B7280),
+                              ),
+                            ),
                         ],
                       ),
                       const SizedBox(width: 8),
@@ -894,7 +904,7 @@ class _CartScreenState extends State<CartScreen> {
                         border: Border.all(color: const Color(0xFFFFEDD5)),
                       ),
                       child: Text(
-                        "${attribute.boxPacking} (${attribute.boxpcs ?? 1} pcs/box)",
+                        attribute.boxPacking,
                         style: GoogleFonts.poppins(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -922,11 +932,19 @@ class _CartScreenState extends State<CartScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "₹${unitPrice.toStringAsFixed(2)} / pcs",
+                  "₹${unitPrice.toStringAsFixed(2)}",
                   style: GoogleFonts.poppins(
-                    fontSize: 11,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF111827),
+                  ),
+                ),
+                Text(
+                  formatBoxPcsSubtitle(attribute.boxpcs ?? 1),
+                  style: GoogleFonts.poppins(
+                    fontSize: 9.5,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF4B5563),
+                    color: const Color(0xFF6B7280),
                   ),
                 ),
               ],

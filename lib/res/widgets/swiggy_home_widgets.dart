@@ -586,8 +586,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
     final String displayPackSize =
         (activeVariant?.packSize ?? product.packSize ?? '').trim();
     final int? displayPackPcs = activeVariant?.packPcs ?? product.packPcs;
-    final String sizeWithPcsLabel =
-        formatPackSizeWithPcs(displayPackSize, displayPackPcs);
+    final String boxPcsSubtitle = formatBoxPcsSubtitle(displayPackPcs);
     final bool hasDiscount = oldPrice > price && price > 0;
     final int discountPct =
         hasDiscount ? (((oldPrice - price) / oldPrice) * 100).round() : 0;
@@ -822,7 +821,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                           ),
                         ),
                         const Spacer(),
-                        if (sizeWithPcsLabel.isNotEmpty ||
+                        if (displayPackSize.isNotEmpty ||
                             product.attributes.isNotEmpty)
                           GestureDetector(
                             onTap: () => showHomeProductSizePicker(
@@ -847,8 +846,8 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      sizeWithPcsLabel.isNotEmpty
-                                          ? sizeWithPcsLabel
+                                      displayPackSize.isNotEmpty
+                                          ? displayPackSize
                                           : '${product.attributes.length} Sizes',
                                       style: GoogleFonts.poppins(
                                         fontSize: 9,
@@ -982,6 +981,15 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                                 color: const Color(0xFF111827),
                               ),
                             ),
+                            if (boxPcsSubtitle.isNotEmpty)
+                              Text(
+                                boxPcsSubtitle,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF6B7280),
+                                ),
+                              ),
                           ],
                         ),
                         ProductCartStepperButton(
@@ -1085,6 +1093,8 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
     final num oldPrice = activeVariant?.oldPrice ?? product.oldprice ?? 0;
     final int? effectiveAttrId =
         activeVariant?.attributeId ?? product.attributeId;
+    final int? displayPackPcs = activeVariant?.packPcs ?? product.packPcs;
+    final String boxPcsSubtitle = formatBoxPcsSubtitle(displayPackPcs);
     final bool hasDiscount = oldPrice > price && price > 0;
     final int discountPct =
         hasDiscount ? (((oldPrice - price) / oldPrice) * 100).round() : 0;
@@ -1337,12 +1347,33 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        '₹${price.toStringAsFixed(2)}',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF111827),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '₹${price.toStringAsFixed(2)}',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF111827),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (boxPcsSubtitle.isNotEmpty)
+                              Text(
+                                boxPcsSubtitle,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF6B7280),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
                         ),
                       ),
                       ProductCartStepperButton(

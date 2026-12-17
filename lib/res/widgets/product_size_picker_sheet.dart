@@ -43,6 +43,13 @@ String formatPackSizeWithPcs(String packSize, int? packPcs) {
   return '$cleanSize • $pcs ${pcs == 1 ? 'Pc' : 'Pcs'}';
 }
 
+/// Formats a standalone separate-line box quantity subtitle such as "(6 pcs/ box)".
+String formatBoxPcsSubtitle(int? packPcs) {
+  final int pcs = packPcs ?? 0;
+  if (pcs <= 0) return '';
+  return '($pcs ${pcs == 1 ? 'pc' : 'pcs'}/ box)';
+}
+
 class ProductPackOption {
   final int? attributeId;
   final String packSize;
@@ -485,32 +492,6 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
-                                          if ((opt.packPcs ?? 0) > 0) ...[
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 1.5),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFEFF6FF),
-                                                borderRadius:
-                                                    BorderRadius.circular(5),
-                                                border: Border.all(
-                                                    color: const Color(
-                                                        0xFFBFDBFE)),
-                                              ),
-                                              child: Text(
-                                                '${opt.packPcs} ${opt.packPcs == 1 ? 'Pc' : 'Pcs'} / Pack',
-                                                style: GoogleFonts.poppins(
-                                                  fontSize: 9,
-                                                  fontWeight: FontWeight.w700,
-                                                  color:
-                                                      const Color(0xFF1D4ED8),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
                                           if (hasDiscount &&
                                               discountPct > 0) ...[
                                             const SizedBox(width: 6),
@@ -563,6 +544,15 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
                                           ],
                                         ],
                                       ),
+                                      if ((opt.packPcs ?? 0) > 0)
+                                        Text(
+                                          formatBoxPcsSubtitle(opt.packPcs),
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF4B5563),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),

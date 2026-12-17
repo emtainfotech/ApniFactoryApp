@@ -603,15 +603,6 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                               color: const Color(0xFF92400E),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            "/ Pcs",
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFFB45309),
-                            ),
-                          ),
                           if (hasDiscount) ...[
                             const SizedBox(width: 8),
                             Text(
@@ -625,6 +616,14 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                             ),
                           ],
                         ],
+                      ),
+                      Text(
+                        "(${currentAttr?.quantity?.toString() ?? "1"} ${(currentAttr?.quantity == 1) ? 'pc' : 'pcs'}/ box)",
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFFB45309),
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -819,7 +818,7 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                             ),
                           ),
                           Text(
-                            "/ pcs",
+                            "(${attr.quantity?.toString() ?? "1"} ${(attr.quantity == 1) ? 'pc' : 'pcs'}/ box)",
                             style: GoogleFonts.poppins(
                               fontSize: 10,
                               fontWeight: FontWeight.w500,

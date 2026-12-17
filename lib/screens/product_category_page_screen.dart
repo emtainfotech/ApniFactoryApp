@@ -634,8 +634,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
     final String displaySize =
         (activeVariant?.packSize ?? prod.packSize ?? '').toString().trim();
     final int? displayPcs = activeVariant?.packPcs ?? prod.packPcs;
-    final String sizeWithPcs =
-        formatPackSizeWithPcs(displaySize, displayPcs);
+    final String boxPcsSubtitle = formatBoxPcsSubtitle(displayPcs);
 
     final String shadeHex = (prod.hexcode ?? '').toString().trim();
     final String shadeImage = (prod.hexcodeImage ?? '').toString().trim();
@@ -830,7 +829,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                             ],
                           ),
                         ],
-                        if (sizeWithPcs.isNotEmpty || variants.isNotEmpty) ...[
+                        if (displaySize.isNotEmpty || variants.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           GestureDetector(
                             onTap: openAllSizesPopup,
@@ -853,8 +852,8 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      sizeWithPcs.isNotEmpty
-                                          ? sizeWithPcs
+                                      displaySize.isNotEmpty
+                                          ? displaySize
                                           : '${variants.length} Sizes',
                                       style: GoogleFonts.poppins(
                                         fontSize: 9.5,
@@ -888,15 +887,32 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Flexible(
-                          child: Text(
-                            "₹${price.toStringAsFixed(2)}",
-                            style: GoogleFonts.poppins(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.secondaryColor,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                "₹${price.toStringAsFixed(2)}",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.secondaryColor,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (boxPcsSubtitle.isNotEmpty)
+                                Text(
+                                  boxPcsSubtitle,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF6B7280),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 4),

@@ -369,7 +369,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       itemCount: provider.moreProducts.length,
                                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                                         crossAxisCount: 2,
-                                        childAspectRatio: 0.55,
+                                        childAspectRatio: 0.51,
                                         crossAxisSpacing: 10,
                                         mainAxisSpacing: 10,
                                       ),
@@ -1394,7 +1394,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 245,
+            height: 262,
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               scrollDirection: Axis.horizontal,
@@ -1426,8 +1426,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final String displayPackSize =
         (activeVariant?.packSize ?? product.packSize ?? '').trim();
     final int? displayPackPcs = activeVariant?.packPcs ?? product.packPcs;
-    final String sizeWithPcsLabel =
-        formatPackSizeWithPcs(displayPackSize, displayPackPcs);
+    final String boxPcsSubtitle = formatBoxPcsSubtitle(displayPackPcs);
     final String shadeHex = (product.colorHex ?? '').trim();
     final String shadeImg = (product.hexcodeImage ?? '').trim();
     final bool hasShadeSwatch =
@@ -1713,7 +1712,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (sizeWithPcsLabel.isNotEmpty || variants.isNotEmpty) ...[
+                        if (displayPackSize.isNotEmpty || variants.isNotEmpty) ...[
                           const SizedBox(height: 3),
                           GestureDetector(
                             onTap: () => showHomeProductSizePicker(
@@ -1747,8 +1746,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      sizeWithPcsLabel.isNotEmpty
-                                          ? sizeWithPcsLabel
+                                      displayPackSize.isNotEmpty
+                                          ? displayPackSize
                                           : '${variants.length} Sizes',
                                       style: GoogleFonts.poppins(
                                         fontSize: 8.5,
@@ -1808,6 +1807,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (boxPcsSubtitle.isNotEmpty)
+                              Text(
+                                boxPcsSubtitle,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF6B7280),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                           ],
                         ),
                       ),
@@ -2204,7 +2214,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   crossAxisCount: 2,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  childAspectRatio: 0.55,
+                  childAspectRatio: 0.51,
                 ),
                 itemBuilder: (context, idx) {
                   return _buildBlinkitProductCard(context, productsToShow[idx], isGrid: true);
@@ -2330,7 +2340,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   crossAxisCount: 2,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  childAspectRatio: 0.55,
+                  childAspectRatio: 0.51,
                 ),
                 itemBuilder: (context, idx) {
                   return _buildBlinkitProductCard(context, productsToShow[idx + 2], isGrid: true);
@@ -2493,7 +2503,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   crossAxisCount: 2,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  childAspectRatio: 0.55,
+                  childAspectRatio: 0.51,
                 ),
                 itemBuilder: (context, idx) {
                   return _buildBlinkitProductCard(context, productsToShow[idx + 4], isGrid: true);

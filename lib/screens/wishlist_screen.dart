@@ -121,7 +121,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                childAspectRatio: 0.60,
+                childAspectRatio: 0.56,
               ),
               itemCount: items.length,
               itemBuilder: (context, index) {
@@ -399,8 +399,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
                               ),
                               child: Text(
                                 [
-                                  if (packSize.isNotEmpty)
-                                    formatPackSizeWithPcs(packSize, packPcs),
+                                  if (packSize.isNotEmpty) packSize,
                                   if (colorName.isNotEmpty) colorName,
                                 ].join(' • '),
                                 style: GoogleFonts.poppins(
@@ -447,6 +446,17 @@ class _WishlistScreenState extends State<WishlistScreen> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
+                                if ((packPcs ?? 0) > 0)
+                                  Text(
+                                    formatBoxPcsSubtitle(packPcs),
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF6B7280),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                               ],
                             ),
                           ),
