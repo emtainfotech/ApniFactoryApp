@@ -39,6 +39,9 @@ class Data {
   String? color;
   String? colorid;
   String? price;
+  num? unitPrice;
+  String? packSize;
+  int? packPcs;
 
   Data({
     this.id,
@@ -49,6 +52,9 @@ class Data {
     this.color,
     this.colorid,
     this.price,
+    this.unitPrice,
+    this.packSize,
+    this.packPcs,
   });
 
   Data.fromJson(Map<String, dynamic> json) {
@@ -59,7 +65,10 @@ class Data {
     companyName = json['company_name']?.toString();
     color = json['color'];
     colorid = json['colorid']?.toString();
-    price = json['price'];
+    price = json['price']?.toString();
+    unitPrice = num.tryParse('${json['unit_price'] ?? ''}');
+    packSize = json['pack_size']?.toString();
+    packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
   }
 
   Map<String, dynamic> toJson() {
@@ -72,6 +81,9 @@ class Data {
     data['color'] = color;
     data['colorid'] = colorid;
     data['price'] = price;
+    data['unit_price'] = unitPrice;
+    data['pack_size'] = packSize;
+    data['pack_pcs'] = packPcs;
     return data;
   }
 }

@@ -1272,13 +1272,19 @@ class _CartScreenState extends State<CartScreen> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 130,
+            height: 168,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
               itemCount: relatedList.length,
               itemBuilder: (context, index) {
                 final item = relatedList[index];
+                final parsed = splitPriceAndPackInfo(
+                  rawPrice: item.price,
+                  unitPrice: item.unitPrice,
+                  packSize: item.packSize,
+                  packPcs: item.packPcs,
+                );
                 return InkWell(
                   onTap: () {
                     Navigator.push(
@@ -1293,7 +1299,7 @@ class _CartScreenState extends State<CartScreen> {
                   },
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    width: 100,
+                    width: 118,
                     margin: const EdgeInsets.only(right: 12),
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
@@ -1331,14 +1337,52 @@ class _CartScreenState extends State<CartScreen> {
                             color: AppColors.secondaryColor,
                           ),
                         ),
+                        if (parsed.packSizeText.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF7ED),
+                              borderRadius: BorderRadius.circular(5),
+                              border:
+                                  Border.all(color: const Color(0xFFFED7AA)),
+                            ),
+                            child: Text(
+                              parsed.packSizeText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.poppins(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFFC2410C),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 3),
                         Text(
-                          _formatPriceTwoDecimals(item.price),
+                          parsed.priceText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF92400E),
                           ),
                         ),
+                        if (parsed.boxPcsText.isNotEmpty)
+                          Text(
+                            parsed.boxPcsText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF6B7280),
+                            ),
+                          ),
                       ],
                     ),
                   ),

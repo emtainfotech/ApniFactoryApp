@@ -50,6 +50,66 @@ String formatBoxPcsSubtitle(int? packPcs) {
   return '($pcs ${pcs == 1 ? 'pc' : 'pcs'}/ box)';
 }
 
+/// Splits a raw or structured price+pack payload into distinct lines:
+/// [priceText] ("₹25.00"), [packSizeText] ("1 Ltr"), and [boxPcsText] ("(6 pcs/ box)").
+({String priceText, String packSizeText, String boxPcsText}) splitPriceAndPackInfo({
+  dynamic rawPrice,
+  num? unitPrice,
+  String? packSize,
+  int? packPcs,
+}) {
+  String priceText = '';
+  String resolvedSize = (packSize ?? '').trim();
+  int? resolvedPcs = (packPcs != null && packPcs > 0) ? packPcs : null;
+
+  if (unitPrice != null && unitPrice > 0) {
+    priceText = '₹${unitPrice.toStringAsFixed(2)}';
+  }
+
+  final String raw = (rawPrice ?? '').toString().trim();
+  if (raw.isNotEmpty) {
+    final match = RegExp(
+      r'^(?:Rs\.?|₹|\$)?\s*([0-9]+(?:\.[0-9]+)?)\s*(.*)$',
+      caseSensitive: false,
+    ).firstMatch(raw);
+
+    if (match != null) {
+      final num? parsedNum = num.tryParse(match.group(1) ?? '');
+      if (priceText.isEmpty && parsedNum != null) {
+        priceText = '₹${parsedNum.toStringAsFixed(2)}';
+      }
+      String trailing = (match.group(2) ?? '').trim();
+      if (trailing.startsWith('(') && trailing.endsWith(')') && trailing.length >= 2) {
+        trailing = trailing.substring(1, trailing.length - 1).trim();
+      }
+      if (trailing.isNotEmpty) {
+        final pcsMatch = RegExp(
+          r'^\s*(\d+)\s*pc[s]?\s*(?:/\s*box)?\s*$',
+          caseSensitive: false,
+        ).firstMatch(trailing);
+        if (pcsMatch != null) {
+          resolvedPcs ??= int.tryParse(pcsMatch.group(1) ?? '');
+        } else if (resolvedSize.isEmpty) {
+          resolvedSize = trailing;
+        }
+      }
+    } else if (priceText.isEmpty) {
+      priceText = raw;
+    }
+  }
+
+  if (priceText.isEmpty) {
+    priceText = '₹0.00';
+  }
+
+  final String boxPcsText = formatBoxPcsSubtitle(resolvedPcs);
+  return (
+    priceText: priceText,
+    packSizeText: resolvedSize,
+    boxPcsText: boxPcsText,
+  );
+}
+
 class ProductPackOption {
   final int? attributeId;
   final String packSize;

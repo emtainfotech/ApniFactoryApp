@@ -272,27 +272,44 @@ class Relatedproductlist {
   String? colorid;
   String? color;
   String? price;
+  num? unitPrice;
+  String? packSize;
+  int? packPcs;
 
   Relatedproductlist(
-      {this.id, this.name, this.image, this.color, this.price, this.colorid});
+      {this.id,
+      this.name,
+      this.image,
+      this.color,
+      this.price,
+      this.colorid,
+      this.unitPrice,
+      this.packSize,
+      this.packPcs});
 
   Relatedproductlist.fromJson(Map<String, dynamic> json) {
     id = json['id'];
     name = json['name'];
     image = json['image'];
-    colorid = json['colorid'];
-    color = json['color'];
-    price = json['price'];
+    colorid = json['colorid']?.toString();
+    color = json['color']?.toString();
+    price = json['price']?.toString();
+    unitPrice = num.tryParse('${json['unit_price'] ?? ''}');
+    packSize = json['pack_size']?.toString();
+    packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
   }
 
   Map<String, dynamic> toJson() {
-    final Map<String, dynamic> data = new Map<String, dynamic>();
-    data['id'] = this.id;
-    data['name'] = this.name;
-    data['image'] = this.image;
-    data['colorid'] = this.colorid;
-    data['color'] = this.color;
-    data['price'] = this.price;
+    final Map<String, dynamic> data = <String, dynamic>{};
+    data['id'] = id;
+    data['name'] = name;
+    data['image'] = image;
+    data['colorid'] = colorid;
+    data['color'] = color;
+    data['price'] = price;
+    data['unit_price'] = unitPrice;
+    data['pack_size'] = packSize;
+    data['pack_pcs'] = packPcs;
     return data;
   }
 }
