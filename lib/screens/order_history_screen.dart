@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'package:apni_factory/model/order_histort_model.dart';
+import 'package:apni_factory/model/order_window_models.dart';
 import 'package:apni_factory/provider/order_history_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
+import 'package:apni_factory/screens/return_request_screen.dart';
 import 'package:apni_factory/screens/track_order_screen.dart';
+import 'package:apni_factory/screens/widgets/cancel_order_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -237,6 +240,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     final String companyName = _resolveCompanyName(order);
     final String summaryText = _summarizeProducts(order);
     final num grandTotal = order.grandtotal ?? 0;
+    final OrderCancelWindow cancelWindow = order.resolvedCancelWindow;
+    final OrderReturnExchangeWindow returnWindow =
+        order.resolvedReturnExchangeWindow;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -433,7 +439,80 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                   child: Divider(height: 1, color: Color(0xFFF1F5F9)),
                 ),
 
-                // Bottom Total + View Summary Pill
+                if (cancelWindow.eligible) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.timer_outlined,
+                            size: 14, color: Color(0xFFB45309)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '24h Cancel Window • ${cancelWindow.formattedRemainingTime}',
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFB45309),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else if (returnWindow.delivered) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: returnWindow.eligible
+                          ? const Color(0xFFF0FDF4)
+                          : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: returnWindow.eligible
+                            ? const Color(0xFFBBF7D0)
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.autorenew_rounded,
+                          size: 14,
+                          color: returnWindow.eligible
+                              ? const Color(0xFF15803D)
+                              : const Color(0xFF6B7280),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            returnWindow.eligible
+                                ? 'Return & Exchange Open • ${returnWindow.daysRemaining}d left (until ${OrderReturnExchangeWindow.formatShortDate(returnWindow.endsAt)})'
+                                : 'Return & Exchange Window Closed',
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: returnWindow.eligible
+                                  ? const Color(0xFF15803D)
+                                  : const Color(0xFF6B7280),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                // Bottom Total + Quick Actions + View Summary Pill
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -457,33 +536,111 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                         ),
                       ],
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFFECACA)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'View Summary',
-                            style: GoogleFonts.poppins(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryColor,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (cancelWindow.eligible)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () async {
+                              final cancelled =
+                                  await showCancelOrderBottomSheet(
+                                context,
+                                orderno: (order.orderno ?? '').toString(),
+                                orderId: order.id,
+                                cancelWindow: cancelWindow,
+                              );
+                              if (cancelled == true && context.mounted) {
+                                await Provider.of<OrderHistoryProvider>(
+                                  context,
+                                  listen: false,
+                                ).orderHistory(context: context);
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: const Color(0xFFDC2626)),
+                              ),
+                              child: Text(
+                                'Cancel Order',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFFDC2626),
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (returnWindow.delivered &&
+                            returnWindow.eligible)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ReturnRequestScreen(
+                                    orderId: order.id ?? 0,
+                                    orderno: (order.orderno ?? '').toString(),
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0FDF4),
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: const Color(0xFF16A34A)),
+                              ),
+                              child: Text(
+                                'Return / Exchange',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF15803D),
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 14,
-                            color: AppColors.primaryColor,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
                           ),
-                        ],
-                      ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'View Summary',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryColor,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 14,
+                                color: AppColors.primaryColor,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

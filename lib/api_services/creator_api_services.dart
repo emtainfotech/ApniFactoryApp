@@ -2107,4 +2107,77 @@ _log("message");
       };
     }
   }
+
+  static Future<List<Map<String, dynamic>>> fetchCancelReasons() async {
+    try {
+      final response = await ApiClient.instance.dio.get(
+        ApiEndPoint.cancelReasonsApi,
+      );
+      final dynamic body = _decodeBody(response.data);
+      if (body is Map<String, dynamic> &&
+          body['status'] == true &&
+          body['data'] is Map &&
+          body['data']['reasons'] is List) {
+        return List<Map<String, dynamic>>.from(
+          (body['data']['reasons'] as List).whereType<Map>().map(
+                (e) => Map<String, dynamic>.from(e),
+              ),
+        );
+      }
+      return const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<Map<String, dynamic>> cancelOrder({
+    required String orderno,
+    int? orderId,
+    required int customerId,
+    required String reasonCode,
+    String? otherReason,
+  }) async {
+    try {
+      final response = await ApiClient.instance.dio.post(
+        ApiEndPoint.cancelOrderApi,
+        data: {
+          'orderno': orderno,
+          if (orderId != null && orderId > 0) 'order_id': orderId,
+          'customer_id': customerId,
+          'reason_code': reasonCode,
+          if (otherReason != null && otherReason.trim().isNotEmpty)
+            'other_reason': otherReason.trim(),
+        },
+      );
+      final dynamic body = _decodeBody(response.data);
+      if (body is Map<String, dynamic>) {
+        return {
+          'ok': body['status'] == true,
+          'statusCode': response.statusCode,
+          'message': body['msg']?.toString() ?? 'Order cancellation processed.',
+          'data': body['data'],
+        };
+      }
+      return {
+        'ok': false,
+        'statusCode': response.statusCode,
+        'message': 'Unexpected response while cancelling order.',
+      };
+    } on DioException catch (error) {
+      final dynamic errBody = _decodeBody(error.response?.data);
+      if (errBody is Map<String, dynamic> && errBody['msg'] != null) {
+        return {
+          'ok': false,
+          'statusCode': error.response?.statusCode ?? 422,
+          'message': errBody['msg'].toString(),
+        };
+      }
+      final apiError = ApiClient.mapError(error);
+      return {
+        'ok': false,
+        'statusCode': apiError.statusCode,
+        'message': apiError.message,
+      };
+    }
+  }
 }

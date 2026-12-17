@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:developer';
 import 'package:apni_factory/api_services/creator_api_services.dart';
+import 'package:apni_factory/model/order_window_models.dart';
 import 'package:apni_factory/model/single_order_detail_model.dart';
 import 'package:apni_factory/provider/single_order_detail_provider.dart';
 import 'package:apni_factory/shared_pref.dart';
@@ -10,6 +11,7 @@ import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/screens/return_list_screen.dart';
 import 'package:apni_factory/screens/return_request_screen.dart';
+import 'package:apni_factory/screens/widgets/cancel_order_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -1519,81 +1521,280 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: latestStatus == 'CANCELLED' ||
-                                      latestStatus == 'REJECTED'
-                                  ? null
-                                  : () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ReturnRequestScreen(
-                                            orderId: order.id ?? 0,
-                                            orderno: (order.orderno ??
-                                                    widget.orderid)
-                                                .toString(),
+                      Builder(
+                        builder: (context) {
+                          final OrderCancelWindow cancelWindow =
+                              order.resolvedCancelWindow;
+                          final OrderReturnExchangeWindow returnWindow =
+                              order.resolvedReturnExchangeWindow;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (cancelWindow.eligible) ...[
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                        color: const Color(0xFFFDE68A)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.timer_outlined,
+                                              size: 18,
+                                              color: Color(0xFFB45309)),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              '24-Hour Order Cancellation Available',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF92400E),
+                                              ),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              border: Border.all(
+                                                  color:
+                                                      const Color(0xFFFCD34D)),
+                                            ),
+                                            child: Text(
+                                              cancelWindow
+                                                  .formattedRemainingTime,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFFB45309),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        cancelWindow.reason,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 11.5,
+                                          color: const Color(0xFF78350F),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: OutlinedButton.icon(
+                                          onPressed: () async {
+                                            final cancelled =
+                                                await showCancelOrderBottomSheet(
+                                              context,
+                                              orderno: (order.orderno ??
+                                                      widget.orderid)
+                                                  .toString(),
+                                              orderId: order.id,
+                                              cancelWindow: cancelWindow,
+                                            );
+                                            if (cancelled == true && mounted) {
+                                              await provider.singleOrderDetail(
+                                                context: context,
+                                                orderno: widget.orderid,
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(Icons.cancel_outlined,
+                                              color: Color(0xFFDC2626),
+                                              size: 17),
+                                          label: Text(
+                                            'Cancel Order (Select Reason)',
+                                            style: GoogleFonts.poppins(
+                                              color: const Color(0xFFDC2626),
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            backgroundColor: Colors.white,
+                                            side: const BorderSide(
+                                                color: Color(0xFFDC2626)),
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 11),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
                                           ),
                                         ),
-                                      );
-                                    },
-                              icon: const Icon(Icons.assignment_return_outlined,
-                                  color: Colors.white, size: 17),
-                              label: Text(
-                                "Return / Replace",
-                                style: GoogleFonts.poppins(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: returnWindow.delivered
+                                      ? (returnWindow.eligible
+                                          ? const Color(0xFFF0FDF4)
+                                          : const Color(0xFFF3F4F6))
+                                      : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: returnWindow.delivered
+                                        ? (returnWindow.eligible
+                                            ? const Color(0xFFBBF7D0)
+                                            : const Color(0xFFE5E7EB))
+                                        : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          returnWindow.delivered
+                                              ? Icons.autorenew_rounded
+                                              : Icons.schedule_rounded,
+                                          size: 17,
+                                          color: returnWindow.delivered &&
+                                                  returnWindow.eligible
+                                              ? const Color(0xFF15803D)
+                                              : const Color(0xFF475569),
+                                        ),
+                                        const SizedBox(width: 7),
+                                        Expanded(
+                                          child: Text(
+                                            'Return & Exchange Window (${returnWindow.windowDays} Days Post-Delivery)',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: const Color(0xFF111827),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      returnWindow.delivered &&
+                                              returnWindow.eligible
+                                          ? 'Delivered ${OrderReturnExchangeWindow.formatShortDate(returnWindow.deliveredAt)} • Open until ${OrderReturnExchangeWindow.formatShortDate(returnWindow.endsAt)} (${returnWindow.daysRemaining} ${returnWindow.daysRemaining == 1 ? 'day' : 'days'} left)'
+                                          : returnWindow.statusLabel,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 11.5,
+                                        color: returnWindow.delivered &&
+                                                returnWindow.eligible
+                                            ? const Color(0xFF166534)
+                                            : const Color(0xFF4B5563),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryColor,
-                                elevation: 0,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ReturnListScreen(
-                                      orderno: (order.orderno ?? widget.orderid)
-                                          .toString(),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: !(returnWindow.delivered &&
+                                              returnWindow.eligible)
+                                          ? null
+                                          : () {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      ReturnRequestScreen(
+                                                    orderId: order.id ?? 0,
+                                                    orderno: (order.orderno ??
+                                                            widget.orderid)
+                                                        .toString(),
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                      icon: const Icon(
+                                          Icons.assignment_return_outlined,
+                                          color: Colors.white,
+                                          size: 17),
+                                      label: Text(
+                                        "Return / Exchange",
+                                        style: GoogleFonts.poppins(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.primaryColor,
+                                        disabledBackgroundColor:
+                                            const Color(0xFFD1D5DB),
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10)),
+                                      ),
                                     ),
                                   ),
-                                );
-                              },
-                              icon: const Icon(Icons.track_changes_outlined,
-                                  color: AppColors.primaryColor, size: 17),
-                              label: Text(
-                                "Order Returns",
-                                style: GoogleFonts.poppins(
-                                  color: AppColors.primaryColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ReturnListScreen(
+                                              orderno: (order.orderno ??
+                                                      widget.orderid)
+                                                  .toString(),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(
+                                          Icons.track_changes_outlined,
+                                          color: AppColors.primaryColor,
+                                          size: 17),
+                                      label: Text(
+                                        "Return / Exchange Status",
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.poppins(
+                                          color: AppColors.primaryColor,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(
+                                            color: AppColors.primaryColor),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                    color: AppColors.primaryColor),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 10),
                       SizedBox(

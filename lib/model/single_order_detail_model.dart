@@ -1,3 +1,5 @@
+import 'package:apni_factory/model/order_window_models.dart';
+
 num? _parseNum(dynamic value) {
   if (value == null) return null;
   if (value is num) return value;
@@ -63,6 +65,8 @@ class Data {
   Track? track;
   List<Status>? status;
   String? invoiceurl;
+  OrderCancelWindow? cancelWindow;
+  OrderReturnExchangeWindow? returnExchangeWindow;
 
   Data(
       {this.id,
@@ -135,7 +139,37 @@ class Data {
       });
     }
     invoiceurl = json['invoiceurl'];
+    if (json['cancel_window'] is Map) {
+      cancelWindow = OrderCancelWindow.fromJson(
+        Map<String, dynamic>.from(json['cancel_window']),
+      );
+    }
+    if (json['return_exchange_window'] is Map) {
+      returnExchangeWindow = OrderReturnExchangeWindow.fromJson(
+        Map<String, dynamic>.from(json['return_exchange_window']),
+      );
+    }
   }
+
+  OrderCancelWindow get resolvedCancelWindow =>
+      cancelWindow ??
+      OrderCancelWindow.fromApiOrFallback(
+        createdAt: createdAt,
+        statuses: (status ?? const [])
+            .map((e) => (e.status ?? '').toString())
+            .toList(),
+      );
+
+  OrderReturnExchangeWindow get resolvedReturnExchangeWindow =>
+      returnExchangeWindow ??
+      OrderReturnExchangeWindow.fromApiOrFallback(
+        statuses: (status ?? const [])
+            .map((e) => {
+                  'status': e.status ?? '',
+                  'created_at': e.createdAt ?? '',
+                })
+            .toList(),
+      );
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = new Map<String, dynamic>();

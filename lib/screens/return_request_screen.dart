@@ -1,4 +1,5 @@
 import 'package:apni_factory/api_services/return_api_service.dart';
+import 'package:apni_factory/model/order_window_models.dart';
 import 'package:apni_factory/utils/cross_file_image.dart';
 import 'package:apni_factory/model/return_request_model.dart';
 import 'package:apni_factory/res/colors.dart';
@@ -237,7 +238,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Return or Replace Items',
+              'Return & Exchange Items',
               style: GoogleFonts.poppins(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -296,7 +297,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
                         children: [
                           Expanded(
                             child: _buildTypeChip(
-                              label: 'Refund to Original Pay',
+                              label: 'Return (Refund)',
                               value: 'refund',
                               icon: Icons.currency_rupee_rounded,
                             ),
@@ -304,7 +305,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _buildTypeChip(
-                              label: 'Replacement',
+                              label: 'Exchange (Replace)',
                               value: 'replacement',
                               icon: Icons.autorenew_rounded,
                             ),
@@ -312,7 +313,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      _buildSectionTitle('3. Return Reason'),
+                      _buildSectionTitle('3. Return / Exchange Reason'),
                       const SizedBox(height: 8),
                       ..._policies.map(_buildReasonOption),
                       const SizedBox(height: 16),
@@ -384,7 +385,7 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
                                   strokeWidth: 2, color: Colors.white),
                             )
                           : Text(
-                              'Submit Return',
+                              'Submit Return / Exchange',
                               style: GoogleFonts.poppins(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13.5,
@@ -423,8 +424,8 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
               children: [
                 Text(
                   ok
-                      ? '${_eligibility!.windowDays}-Day Item & Size Return Window'
-                      : 'Return Window / Eligibility Notice',
+                      ? '${_eligibility!.windowDays}-Day Post-Delivery Return & Exchange Window'
+                      : 'Return & Exchange Window Notice',
                   style: GoogleFonts.poppins(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -433,7 +434,10 @@ class _ReturnRequestScreenState extends State<ReturnRequestScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _eligibility!.reason,
+                  _eligibility!.delivered &&
+                          _eligibility!.returnWindowEndsAt != null
+                      ? 'Delivered ${OrderReturnExchangeWindow.formatShortDate(_eligibility!.deliveredAt)} • Valid until ${OrderReturnExchangeWindow.formatShortDate(_eligibility!.returnWindowEndsAt)} (${_eligibility!.daysRemaining} ${_eligibility!.daysRemaining == 1 ? 'day' : 'days'} left). ${_eligibility!.reason}'
+                      : _eligibility!.reason,
                   style: GoogleFonts.poppins(
                       fontSize: 11.5, color: const Color(0xFF4B5563)),
                 ),

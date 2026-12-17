@@ -91,10 +91,13 @@ class ReturnOrderEligibility {
   final int orderId;
   final String orderno;
   final bool eligible;
+  final bool delivered;
   final String reason;
   final String orderStatus;
   final int windowDays;
+  final int daysRemaining;
   final bool withinWindow;
+  final String? deliveredAt;
   final String? returnWindowEndsAt;
   final List<ReturnEligibleItem> items;
 
@@ -102,10 +105,13 @@ class ReturnOrderEligibility {
     required this.orderId,
     required this.orderno,
     required this.eligible,
+    this.delivered = false,
     required this.reason,
     required this.orderStatus,
     required this.windowDays,
+    this.daysRemaining = 0,
     required this.withinWindow,
+    this.deliveredAt,
     this.returnWindowEndsAt,
     required this.items,
   });
@@ -116,11 +122,17 @@ class ReturnOrderEligibility {
       orderId: num.tryParse(json['order_id']?.toString() ?? '')?.toInt() ?? 0,
       orderno: (json['orderno'] ?? '').toString(),
       eligible: json['eligible'] == true,
+      delivered: json['delivered'] == true,
       reason: (json['reason'] ?? '').toString(),
       orderStatus: (json['order_status'] ?? '').toString(),
       windowDays:
           num.tryParse(json['window_days']?.toString() ?? '')?.toInt() ?? 21,
+      daysRemaining:
+          num.tryParse(json['return_window_days_remaining']?.toString() ?? '')
+                  ?.toInt() ??
+              0,
       withinWindow: json['within_window'] != false,
+      deliveredAt: json['delivered_at']?.toString(),
       returnWindowEndsAt: json['return_window_ends_at']?.toString(),
       items: rawItems
           .whereType<Map>()
