@@ -31,8 +31,13 @@ class PayuBridge {
       return;
     }
 
-    final String currentOrigin = html.window.location.origin;
-    final String encodedReturn = Uri.encodeComponent(currentOrigin);
+    final String currentPath = html.window.location.pathname ?? '/';
+    final String returnTarget = currentPath.startsWith('/app')
+        ? '${html.window.location.origin}/app'
+        : (currentPath.startsWith('/ios-app')
+            ? '${html.window.location.origin}/ios-app/'
+            : html.window.location.origin);
+    final String encodedReturn = Uri.encodeComponent(returnTarget);
     final String webBase = ApiConfig.webBaseUrl.replaceAll(RegExp(r'/+$'), '');
     final String webSurl = '$webBase/app/payu/success?return_to=$encodedReturn';
     final String webFurl = '$webBase/app/payu/failure?return_to=$encodedReturn';
