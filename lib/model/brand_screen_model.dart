@@ -179,6 +179,7 @@ class Brand {
   Null? file;
   String? type;
   String? adminresponse;
+  List<int>? categoryIds;
 
   Brand(
       {this.id,
@@ -194,7 +195,8 @@ class Brand {
       this.trademarkno,
       this.file,
       this.type,
-      this.adminresponse});
+      this.adminresponse,
+      this.categoryIds});
 
   Brand.fromJson(Map<String, dynamic> json) {
     id = json['id'];
@@ -211,6 +213,12 @@ class Brand {
     file = json['file'];
     type = json['type'];
     adminresponse = json['adminresponse'];
+    if (json['category_ids'] is List) {
+      categoryIds = (json['category_ids'] as List)
+          .map((e) => int.tryParse('$e') ?? 0)
+          .where((id) => id > 0)
+          .toList();
+    }
   }
 
   Map<String, dynamic> toJson() {
@@ -229,6 +237,7 @@ class Brand {
     data['file'] = this.file;
     data['type'] = this.type;
     data['adminresponse'] = this.adminresponse;
+    data['category_ids'] = this.categoryIds;
     return data;
   }
 }

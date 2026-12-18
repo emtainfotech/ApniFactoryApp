@@ -52,6 +52,10 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
   }) async {
     try {
       productCategoryListScreenModel = null;
+      productListBySubCategoryScreenModel = null;
+      selectedBid = 0;
+      selectedSid = 0;
+      selectedScid = scid;
       errorMessage = null;
       loadingProductCategoryListScreen = true;
       selectedCmpid = cmpid;
@@ -207,6 +211,8 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
   void resetState() {
     selectedCategoryIndex = 0;
     selectedCategory = null;
+    selectedBid = 0;
+    selectedSid = 0;
     selectedScid = 0;
     selectedCmpid = 0;
     errorMessage = null;
@@ -214,6 +220,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
     productDetails = null;
     subCategoryDetails = null;
     productCategoryListScreenModel = null;
+    productListBySubCategoryScreenModel = null;
     loadingProductCategoryListScreen = true;
     loadingProductListBySubcategory = false;
     notifyListeners();

@@ -877,7 +877,10 @@ class _CategoryScreenState extends State<CategoryScreen>
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => CompanyPageScreen(cid: item.relatedid ?? 0),
+                  builder: (context) => BrandPageScreen(
+                    cmpid: item.id ?? 0,
+                    cid: item.relatedid ?? 0,
+                  ),
                 ),
               );
             } else if (item.screen == "product") {

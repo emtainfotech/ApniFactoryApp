@@ -101,8 +101,15 @@ class _BrandPageScreenState extends State<BrandPageScreen> {
                       p.brandId == _selectedBrandId && (p.categoryId ?? 0) > 0)
                   .map((p) => p.categoryId!)
                   .toSet();
-          if (selectedBrand != null && (selectedBrand.categoryId ?? 0) > 0) {
-            brandCategoryIds.add(selectedBrand.categoryId!);
+          if (selectedBrand != null) {
+            if ((selectedBrand.categoryId ?? 0) > 0) {
+              brandCategoryIds.add(selectedBrand.categoryId!);
+            }
+            if (selectedBrand.categoryIds != null) {
+              brandCategoryIds.addAll(
+                selectedBrand.categoryIds!.where((id) => id > 0),
+              );
+            }
           }
 
           final List<BrandCategory> visibleCategories = _selectedBrandId == 0
