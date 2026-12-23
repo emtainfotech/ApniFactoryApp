@@ -209,6 +209,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
         shadeName: colorName,
         selectedAttributeId: attrId,
         options: sizeOptions,
+        isPurchasable: item.isPurchasable,
       );
     }
 
@@ -466,6 +467,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
                             brandId: item.brandid?.toString() ?? '0',
                             attributeId: attrId?.toString(),
                             isCompact: true,
+                            isPurchasable: item.isPurchasable,
                             onAddTap: openAllSizesPopup,
                           ),
                         ],

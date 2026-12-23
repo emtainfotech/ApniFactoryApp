@@ -1,6 +1,7 @@
 import 'package:apni_factory/model/company_screen_model.dart';
 import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/provider/company_screen_provider.dart';
+import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
@@ -101,6 +102,7 @@ class _CompanyPageScreenState extends State<CompanyPageScreen> {
                               StorefrontSearchResults(
                                 searchModel: provider.searchModel!,
                                 height: height,
+                                onResultTap: provider.clearSearch,
                               )
                             else ...[
                               _buildBannerCarousel(provider, width),
@@ -347,19 +349,27 @@ class _CompanyPageScreenState extends State<CompanyPageScreen> {
                   Row(
                     children: [
                       Text(
-                        'VERIFIED FACTORY',
+                        company.isPurchasable
+                            ? 'VERIFIED FACTORY'
+                            : 'DEMO • NOT PURCHASABLE',
                         style: GoogleFonts.poppins(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF16A34A),
+                          color: company.isPurchasable
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFD97706),
                           letterSpacing: 0.4,
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(
-                        Icons.verified_rounded,
+                      Icon(
+                        company.isPurchasable
+                            ? Icons.verified_rounded
+                            : Icons.block_rounded,
                         size: 13,
-                        color: Color(0xFF16A34A),
+                        color: company.isPurchasable
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFD97706),
                       ),
                     ],
                   ),

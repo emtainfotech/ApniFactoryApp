@@ -167,44 +167,30 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                   : () async {
                       setDialogState(() => isSubmitting = true);
                       final String token = await SharedPref.getAuthToken();
-                      if (token.isEmpty) {
-                        if (!mounted) return;
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(parentContext).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              "Receipt acknowledgement requires an authenticated session token. Please sign in again once server token auth is enabled.",
-                            ),
-                            backgroundColor: Colors.red,
-                          ),
-                        );
-                        return;
-                      }
-
                       final int? fulfilmentId =
                           await _resolveFulfilmentId(provider);
-                      if (fulfilmentId == null) {
-                        if (!mounted) return;
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(parentContext).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              "Unable to resolve shipment fulfilment ID from server tracking.",
-                            ),
-                            backgroundColor: Colors.red,
-                          ),
-                        );
-                        return;
-                      }
-
                       final String rawUid = await SharedPref.getUserLoginId();
                       final int? customerId = int.tryParse(rawUid);
-                      final res =
-                          await CreatorApiServices.acknowledgeConsignmentReceipt(
-                        fulfilmentId: fulfilmentId,
-                        customerId: customerId,
-                        notes: notesController.text,
-                      );
+                      final orderObj = provider.singleOrderDetailModel?.data;
+
+                      Map<String, dynamic> res;
+                      if (token.isNotEmpty && fulfilmentId != null) {
+                        res = await CreatorApiServices
+                            .acknowledgeConsignmentReceipt(
+                          fulfilmentId: fulfilmentId,
+                          customerId: customerId,
+                          notes: notesController.text,
+                        );
+                      } else {
+                        res = await CreatorApiServices
+                            .acknowledgeOrderDelivery(
+                          orderId: orderObj?.id ?? 0,
+                          orderno:
+                              (orderObj?.orderno ?? widget.orderid).toString(),
+                          customerId: customerId,
+                          notes: notesController.text,
+                        );
+                      }
 
                       if (!mounted) return;
                       Navigator.pop(ctx);
@@ -213,11 +199,17 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                         SnackBar(
                           content: Text(res['message']?.toString() ??
                               (ok
-                                  ? "Consignment receipt acknowledged."
+                                  ? "Order acknowledged and marked Successfully Delivered."
                                   : "Could not acknowledge consignment receipt.")),
                           backgroundColor: ok ? Colors.green : Colors.red,
                         ),
                       );
+                      if (ok) {
+                        await provider.singleOrderDetail(
+                          context: parentContext,
+                          orderno: widget.orderid,
+                        );
+                      }
                     },
               child: isSubmitting
                   ? const SizedBox(
@@ -479,6 +471,428 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
             child: Divider(height: 1, color: Color(0xFFF1F5F9)),
           ),
           child,
+        ],
+      ),
+    );
+  }
+
+  String _formatTimelineStamp(String raw) {
+    final String cleaned = raw.trim();
+    if (cleaned.isEmpty || cleaned == '0') return '';
+    try {
+      final dt = DateTime.parse(cleaned).toLocal();
+      if (dt.year <= 1971) return '';
+      const months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
+      ];
+      final String day = dt.day.toString().padLeft(2, '0');
+      final String mon = months[dt.month - 1];
+      final int hr12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+      final String min = dt.minute.toString().padLeft(2, '0');
+      final String ampm = dt.hour >= 12 ? 'PM' : 'AM';
+      return '$day $mon ${dt.year}, $hr12:$min $ampm';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Widget _buildFlipkartOrderTracker(Data order, List<Status> statuses) {
+    Status? matchStage(List<String> keys) {
+      for (final s in statuses.reversed) {
+        final raw = (s.status ?? '').trim().toLowerCase();
+        if (keys.any((k) => raw == k || raw.contains(k))) {
+          return s;
+        }
+      }
+      return null;
+    }
+
+    final Status? sReceived = matchStage(
+        ['order received', 'pending', 'wait for confirmation', 'confirmed', 'placed']);
+    final Status? sProcessing = matchStage(
+        ['order processing', 'order processed', 'processing', 'packed']);
+    final Status? sOut = matchStage(
+        ['out for delivery', 'in transit', 'dispatched', 'shipped']);
+    final Status? sDelivered = matchStage(
+        ['successfully delivered', 'delivered', 'completed']);
+    final Status? sNegative = matchStage(
+        ['cancel', 'reject', 'return']);
+
+    final bool hasDelivered =
+        sDelivered != null || order.isDelivered == true;
+
+    // Infer furthest completed standard stage (0..3)
+    int highestStage = 0;
+    if (sProcessing != null) highestStage = 1;
+    if (sOut != null) highestStage = 2;
+    if (hasDelivered) highestStage = 3;
+
+    final String transName = (order.track?.transname ?? '').trim();
+    final String lrNo = (order.track?.lrno ?? '').trim();
+    final bool hasLr = lrNo.isNotEmpty && lrNo.toUpperCase() != 'NA';
+    final String dispatchNote = [
+      if (transName.isNotEmpty) transName,
+      if (hasLr) 'LR #$lrNo',
+    ].join(' • ');
+
+    final List<Map<String, dynamic>> steps = [
+      {
+        'title': 'Order Received',
+        'subtitle': (sReceived?.msg ?? '').trim().isNotEmpty
+            ? sReceived!.msg!.trim()
+            : 'Your order has been placed and received by the factory.',
+        'time': _formatTimelineStamp(
+            sReceived?.createdAt ?? order.createdAt ?? ''),
+        'done': true,
+        'active': highestStage == 0 && sNegative == null,
+        'isError': false,
+      },
+      {
+        'title': 'Order Processing',
+        'subtitle': (sProcessing?.msg ?? '').trim().isNotEmpty
+            ? sProcessing!.msg!.trim()
+            : highestStage >= 1
+                ? 'Seller has accepted and processed your items for dispatch.'
+                : 'Waiting for factory confirmation & packing.',
+        'time': _formatTimelineStamp(sProcessing?.createdAt ?? ''),
+        'done': highestStage >= 1,
+        'active': highestStage == 1 && sNegative == null,
+        'isError': false,
+      },
+      {
+        'title': 'Out For Delivery',
+        'subtitle': (sOut?.msg ?? '').trim().isNotEmpty
+            ? '${sOut!.msg!.trim()}${dispatchNote.isNotEmpty ? ' ($dispatchNote)' : ''}'
+            : dispatchNote.isNotEmpty
+                ? 'Dispatched via $dispatchNote'
+                : highestStage >= 2
+                    ? 'Consignment dispatched from factory to your location.'
+                    : 'Shipment will leave factory after processing.',
+        'time': _formatTimelineStamp(sOut?.createdAt ?? ''),
+        'done': highestStage >= 2,
+        'active': highestStage == 2 && sNegative == null,
+        'isError': false,
+      },
+      if (sNegative == null)
+        {
+          'title': 'Successfully Delivered',
+          'subtitle': (sDelivered?.msg ?? '').trim().isNotEmpty
+              ? sDelivered!.msg!.trim()
+              : hasDelivered
+                  ? 'Order delivered successfully. Invoice unlocked.'
+                  : 'Delivered after handover confirmation or 21-day window.',
+          'time': _formatTimelineStamp(sDelivered?.createdAt ?? ''),
+          'done': hasDelivered,
+          'active': hasDelivered,
+          'isError': false,
+        },
+    ];
+
+    if (sNegative != null) {
+      final rawNeg = (sNegative.status ?? '').toLowerCase();
+      final String negTitle = rawNeg.contains('reject')
+          ? 'Order Rejected'
+          : rawNeg.contains('return')
+              ? 'Order Returned'
+              : 'Order Cancelled';
+      // Keep only stages already reached plus terminal step
+      final reachedSteps = steps.where((e) => e['done'] == true).toList();
+      steps
+        ..clear()
+        ..addAll(reachedSteps)
+        ..add({
+          'title': negTitle,
+          'subtitle': (sNegative.msg ?? '').trim().isNotEmpty
+              ? sNegative.msg!.trim()
+              : 'Order lifecycle closed ($negTitle).',
+          'time': _formatTimelineStamp(sNegative.createdAt ?? ''),
+          'done': true,
+          'active': true,
+          'isError': true,
+        });
+    }
+
+    final String headerBadgeText = sNegative != null
+        ? (sNegative.status ?? 'CLOSED').toUpperCase()
+        : hasDelivered
+            ? 'DELIVERED'
+            : highestStage == 2
+                ? 'ON THE WAY'
+                : highestStage == 1
+                    ? 'PROCESSING'
+                    : 'CONFIRMED';
+
+    final Color headerBadgeBg = sNegative != null
+        ? const Color(0xFFFEE2E2)
+        : hasDelivered
+            ? const Color(0xFFDCFCE7)
+            : const Color(0xFFE0F2FE);
+    final Color headerBadgeFg = sNegative != null
+        ? const Color(0xFFDC2626)
+        : hasDelivered
+            ? const Color(0xFF15803D)
+            : const Color(0xFF0369A1);
+
+    return _buildSectionCard(
+      title: 'Order Status Tracker',
+      icon: Icons.local_shipping_outlined,
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: headerBadgeBg,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          headerBadgeText,
+          style: GoogleFonts.poppins(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: headerBadgeFg,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (int i = 0; i < steps.length; i++) ...[
+            Builder(
+              builder: (context) {
+                final step = steps[i];
+                final bool isDone = step['done'] == true;
+                final bool isActive = step['active'] == true;
+                final bool isErr = step['isError'] == true;
+                final bool isLast = i == steps.length - 1;
+                final bool nextDone =
+                    !isLast && (steps[i + 1]['done'] == true);
+                final bool nextErr =
+                    !isLast && (steps[i + 1]['isError'] == true);
+
+                final Color dotColor = isErr
+                    ? const Color(0xFFDC2626)
+                    : isDone
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFFD1D5DB);
+
+                final Color lineColor = nextErr
+                    ? const Color(0xFFDC2626)
+                    : (isDone && nextDone)
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFFE5E7EB);
+
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isActive
+                                    ? dotColor.withOpacity(0.18)
+                                    : Colors.transparent,
+                              ),
+                              alignment: Alignment.center,
+                              child: Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isDone
+                                      ? dotColor
+                                      : const Color(0xFFF3F4F6),
+                                  border: Border.all(
+                                    color: isDone
+                                        ? dotColor
+                                        : const Color(0xFFD1D5DB),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: isDone
+                                    ? Icon(
+                                        isErr
+                                            ? Icons.close_rounded
+                                            : Icons.check_rounded,
+                                        size: 12,
+                                        color: Colors.white,
+                                      )
+                                    : Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: Color(0xFF9CA3AF),
+                                        ),
+                                      ),
+                              ),
+                            ),
+                            if (!isLast)
+                              Expanded(
+                                child: Container(
+                                  width: 2.5,
+                                  margin:
+                                      const EdgeInsets.symmetric(vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: lineColor,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: isLast ? 4 : 18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      step['title'] as String,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        fontWeight: isDone
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: isErr
+                                            ? const Color(0xFFDC2626)
+                                            : isDone
+                                                ? const Color(0xFF111827)
+                                                : const Color(0xFF9CA3AF),
+                                      ),
+                                    ),
+                                  ),
+                                  if ((step['time'] as String).isNotEmpty)
+                                    Text(
+                                      step['time'] as String,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: const Color(0xFF6B7280),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                step['subtitle'] as String,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11.5,
+                                  height: 1.35,
+                                  color: isDone
+                                      ? const Color(0xFF4B5563)
+                                      : const Color(0xFF9CA3AF),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+          if (statuses.length > 1) ...[
+            const Divider(height: 14, color: Color(0xFFF1F5F9)),
+            Theme(
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                title: Text(
+                  'See all status updates (${statuses.length})',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF2563EB),
+                  ),
+                ),
+                children: [
+                  for (final s in statuses)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            margin: const EdgeInsets.only(top: 5, right: 8),
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        (s.status ?? '').trim(),
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF1E293B),
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      _formatTimelineStamp(s.createdAt ?? ''),
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10,
+                                        color: const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if ((s.msg ?? '').trim().isNotEmpty)
+                                  Text(
+                                    s.msg!.trim(),
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 10.5,
+                                      color: const Color(0xFF475569),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -879,88 +1293,8 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                   ),
                 ),
 
-                // 2. Order Status Timeline
-                if (statuses.isNotEmpty)
-                  _buildSectionCard(
-                    title: 'Order Timeline & Progress',
-                    icon: Icons.timeline_rounded,
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < statuses.length; i++) ...[
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Column(
-                                children: [
-                                  Icon(
-                                    Icons.check_circle_rounded,
-                                    size: 18,
-                                    color: i == statuses.length - 1
-                                        ? const Color(0xFF16A34A)
-                                        : AppColors.primaryColor,
-                                  ),
-                                  if (i != statuses.length - 1)
-                                    Container(
-                                      width: 2,
-                                      height: 26,
-                                      color: const Color(0xFFE5E7EB),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              (statuses[i].status ?? '')
-                                                  .toUpperCase(),
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color:
-                                                    const Color(0xFF111827),
-                                              ),
-                                            ),
-                                          ),
-                                          Text(
-                                            formatDateTime(
-                                                statuses[i].createdAt ?? ''),
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 10.5,
-                                              color: const Color(0xFF6B7280),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      if ((statuses[i].msg ?? '')
-                                          .trim()
-                                          .isNotEmpty)
-                                        Text(
-                                          statuses[i].msg!.trim(),
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 11.5,
-                                            color: const Color(0xFF4B5563),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                // 2. Flipkart-Style Order Status Tracker
+                _buildFlipkartOrderTracker(order, statuses),
 
                 // 3. Itemized Products Breakdown
                 _buildSectionCard(
@@ -1422,8 +1756,47 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                             ? order.track!.lrno!
                             : 'Not uploaded yet',
                       ),
-                      if ((order.invoiceurl ?? '').trim().isNotEmpty) ...[
+                      if (order.isDelivered == true &&
+                          (order.sellerInvoiceNo ?? '').trim().isNotEmpty)
+                        _buildKeyValueRow(
+                          'Seller Invoice No.',
+                          order.sellerInvoiceNo!.trim(),
+                        ),
+                      if ((order.ewayBillNo ?? '').trim().isNotEmpty)
+                        _buildKeyValueRow(
+                          'E-Way Bill No.',
+                          order.ewayBillNo!.trim(),
+                        ),
+                      if ((order.orderDetailsReceiptUrl ?? '').trim().isNotEmpty) ...[
                         const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                openInvoice(order.orderDetailsReceiptUrl!),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF1E293B),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.description_outlined,
+                                size: 18),
+                            label: Text(
+                              'Download Order Details Receipt',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (order.isDelivered == true &&
+                          (order.invoiceurl ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
@@ -1439,7 +1812,37 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                             ),
                             icon: const Icon(Icons.download_rounded, size: 18),
                             label: Text(
-                              'Download Official Tax Invoice',
+                              (order.sellerInvoiceNo ?? '').trim().isNotEmpty
+                                  ? 'Download Official Tax Invoice'
+                                  : 'Download Order Summary',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (order.isDelivered == true &&
+                          (order.sellerInvoiceUrl ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                openInvoice(order.sellerInvoiceUrl!),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primaryColor,
+                              side: BorderSide(color: AppColors.primaryColor),
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.receipt_long_rounded,
+                                size: 18),
+                            label: Text(
+                              'Download Seller Tax Invoice',
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -1552,7 +1955,10 @@ class _TrackOrderScreenState extends State<TrackOrderScreen> {
                                           const SizedBox(width: 8),
                                           Expanded(
                                             child: Text(
-                                              '24-Hour Order Cancellation Available',
+                                              cancelWindow.policyMode ==
+                                                      'until_seller_accept_and_invoice'
+                                                  ? 'Order Cancellation Available'
+                                                  : '24-Hour Order Cancellation Available',
                                               style: GoogleFonts.poppins(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w700,
@@ -1847,6 +2253,7 @@ String formatDateTime(String date) {
   if (date.trim().isEmpty) return "—";
   try {
     final dt = DateTime.parse(date).toLocal();
+    if (dt.year <= 1971) return "—";
     final String y = dt.year.toString().padLeft(4, '0');
     final String m = dt.month.toString().padLeft(2, '0');
     final String d = dt.day.toString().padLeft(2, '0');

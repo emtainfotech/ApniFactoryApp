@@ -32,6 +32,7 @@ class Data {
   String? brandname;
   int? companyId;
   String? companyName;
+  bool isPurchasable = true;
 
   Data(
       {this.product,
@@ -39,7 +40,8 @@ class Data {
       this.bannerimage,
       this.brandname,
       this.companyId,
-      this.companyName});
+      this.companyName,
+      this.isPurchasable = true});
 
   Data.fromJson(Map<String, dynamic> json) {
     if (json['product'] != null) {
@@ -58,6 +60,12 @@ class Data {
     brandname = json['brandname'];
     companyId = int.tryParse(json['company_id']?.toString() ?? '');
     companyName = json['company_name']?.toString();
+    final rawP = json['is_purchasable'];
+    isPurchasable = rawP == null
+        ? true
+        : (rawP is bool
+            ? rawP
+            : !['0', 'false', 'no'].contains(rawP.toString().trim().toLowerCase()));
   }
 
   Map<String, dynamic> toJson() {
@@ -118,6 +126,7 @@ class Product {
   int? attributeId;
   String? packSize;
   int? packPcs;
+  bool isPurchasable = true;
   List<ProductSizeVariant> attributes = [];
 
   Product(
@@ -134,6 +143,7 @@ class Product {
       this.attributeId,
       this.packSize,
       this.packPcs,
+      this.isPurchasable = true,
       List<ProductSizeVariant>? attributes})
       : attributes = attributes ?? [];
 
@@ -151,6 +161,12 @@ class Product {
     attributeId = int.tryParse('${json['attribute_id'] ?? json['attributeid'] ?? ''}');
     packSize = json['pack_size']?.toString();
     packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
+    final rawP = json['is_purchasable'];
+    isPurchasable = rawP == null
+        ? true
+        : (rawP is bool
+            ? rawP
+            : !['0', 'false', 'no'].contains(rawP.toString().trim().toLowerCase()));
     if (json['attributes'] is List) {
       attributes = (json['attributes'] as List)
           .whereType<Map>()
@@ -186,8 +202,18 @@ class Subcategory {
   int? scid;
   int? bid;
   int? cmpid;
+  List<String>? productImages;
 
-  Subcategory({this.highlight, this.name, this.image, this.cid, this.scid, this.bid, this.cmpid});
+  Subcategory({
+    this.highlight,
+    this.name,
+    this.image,
+    this.cid,
+    this.scid,
+    this.bid,
+    this.cmpid,
+    this.productImages,
+  });
 
   Subcategory.fromJson(Map<String, dynamic> json) {
     highlight = json['highlight'];
@@ -197,6 +223,12 @@ class Subcategory {
     scid = json['scid'];
     bid = json['bid'];
     cmpid = int.tryParse(json['cmpid']?.toString() ?? '');
+    if (json['product_images'] is List) {
+      productImages = (json['product_images'] as List)
+          .map((e) => e?.toString().trim() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
   }
 
   Map<String, dynamic> toJson() {
@@ -208,6 +240,9 @@ class Subcategory {
     data['scid'] = this.scid;
     data['bid'] = this.bid;
     data['cmpid'] = this.cmpid;
+    if (this.productImages != null) {
+      data['product_images'] = this.productImages;
+    }
     return data;
   }
 }

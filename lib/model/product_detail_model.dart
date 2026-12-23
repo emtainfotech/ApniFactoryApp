@@ -49,6 +49,7 @@ class Data {
   List<Reviewlist>? reviewlist;
   bool? postreview;
   bool? wishlist;
+  bool isPurchasable = true;
   List<Relatedproductlist>? relatedproductlist;
 
   Data(
@@ -117,6 +118,12 @@ class Data {
     }
     postreview = json['postreview'];
     wishlist = json['wishlist'];
+    final rawP = json['is_purchasable'];
+    isPurchasable = rawP == null
+        ? (sellerdetail?.isPurchasable ?? true)
+        : (rawP is bool
+            ? rawP
+            : !['0', 'false', 'no'].contains(rawP.toString().trim().toLowerCase()));
     if (json['relatedproductlist'] != null) {
       relatedproductlist = <Relatedproductlist>[];
       json['relatedproductlist'].forEach((v) {
@@ -208,8 +215,9 @@ class Sellerdetail {
   String? mobile;
   String? city;
   String? photo;
+  bool isPurchasable = true;
 
-  Sellerdetail({this.companyId, this.name, this.email, this.mobile, this.city, this.photo});
+  Sellerdetail({this.companyId, this.name, this.email, this.mobile, this.city, this.photo, this.isPurchasable = true});
 
   Sellerdetail.fromJson(Map<String, dynamic> json) {
     companyId = int.tryParse(json['company_id']?.toString() ?? '');
@@ -218,6 +226,12 @@ class Sellerdetail {
     mobile = json['mobile'];
     city = json['city'];
     photo = json['photo'];
+    final rawP = json['is_purchasable'];
+    isPurchasable = rawP == null
+        ? true
+        : (rawP is bool
+            ? rawP
+            : !['0', 'false', 'no'].contains(rawP.toString().trim().toLowerCase()));
   }
 
   Map<String, dynamic> toJson() {

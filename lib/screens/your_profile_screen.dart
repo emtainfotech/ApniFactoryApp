@@ -701,12 +701,12 @@ class _YourProfileScreenState extends State<YourProfileScreen> {
                             children: [
                               Expanded(
                                 child: _buildInputField(
-                                  label: 'GSTIN or PAN Number',
+                                  label: 'Business GSTIN (Mandatory)',
                                   controller: provider.gstorpanController,
                                   prefixIcon: Icons.receipt_long_outlined,
                                   textCapitalization:
                                       TextCapitalization.characters,
-                                  hintText: 'Optional 15-digit GST / 10-char PAN',
+                                  hintText: 'Enter 15-digit GSTIN (e.g. 08AAACA3622K1ZV)',
                                 ),
                               ),
                               const SizedBox(width: 10),

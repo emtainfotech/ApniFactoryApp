@@ -76,6 +76,7 @@ class Company {
   int? pincode;
   int? comission;
   String? restrictedCity;
+  bool isPurchasable = true;
 
   Company(
       {this.id,
@@ -95,7 +96,8 @@ class Company {
       this.state,
       this.pincode,
       this.comission,
-      this.restrictedCity});
+      this.restrictedCity,
+      this.isPurchasable = true});
 
   Company.fromJson(Map<String, dynamic> json) {
     id = json['id'];
@@ -116,6 +118,12 @@ class Company {
     pincode = json['pincode'];
     comission = json['comission'];
     restrictedCity = json['restricted_city'];
+    final rawP = json['is_purchasable'] ?? json['allow_purchase'];
+    isPurchasable = rawP == null
+        ? true
+        : (rawP is bool
+            ? rawP
+            : !['0', 'false', 'no'].contains(rawP.toString().trim().toLowerCase()));
   }
 
   Map<String, dynamic> toJson() {

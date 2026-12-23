@@ -40,6 +40,7 @@ class Data {
   String? body;
   String? image;
   String? deepLink;
+  String? targetUrl;
   String? screen;
   String? screenid;
   String? type;
@@ -55,6 +56,7 @@ class Data {
     this.body,
     this.image,
     this.deepLink,
+    this.targetUrl,
     this.screen,
     this.screenid,
     this.type,
@@ -68,13 +70,15 @@ class Data {
     createdAt = json['created_at'];
     updatedAt = json['updated_at'];
     title = json['title'];
-    body = json['body'] ?? json['msg'];
-    image = json['image'];
-    deepLink = json['deep_link'];
-    screen = json['screen'];
+    final rawBody = (json['body'] ?? json['msg'])?.toString() ?? '';
+    body = rawBody;
+    image = json['image']?.toString();
+    deepLink = json['deep_link']?.toString();
+    targetUrl = (json['target_url'] ?? json['deep_link'])?.toString();
+    screen = json['screen']?.toString();
     screenid = json['screenid']?.toString();
-    type = json['type'];
-    timeAgo = json['time_ago'];
+    type = json['type']?.toString();
+    timeAgo = json['time_ago']?.toString();
   }
 
   Map<String, dynamic> toJson() {
@@ -88,6 +92,7 @@ class Data {
     data['body'] = body;
     data['image'] = image;
     data['deep_link'] = deepLink;
+    data['target_url'] = targetUrl;
     data['screen'] = screen;
     data['screenid'] = screenid;
     data['type'] = type;

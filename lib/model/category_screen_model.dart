@@ -80,8 +80,16 @@ class CategoryScreenSubcategory {
   int? cid;
   int? scid;
   int? mid;
+  List<String>? productImages;
 
-  CategoryScreenSubcategory({this.name, this.image, this.cid, this.scid, this.mid});
+  CategoryScreenSubcategory({
+    this.name,
+    this.image,
+    this.cid,
+    this.scid,
+    this.mid,
+    this.productImages,
+  });
 
   CategoryScreenSubcategory.fromJson(Map<String, dynamic> json) {
     name = json['name'];
@@ -89,6 +97,12 @@ class CategoryScreenSubcategory {
     cid = json['cid'];
     scid = json['scid'];
     mid = json['mid'];
+    if (json['product_images'] is List) {
+      productImages = (json['product_images'] as List)
+          .map((e) => e?.toString().trim() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
   }
 
   Map<String, dynamic> toJson() {
@@ -98,6 +112,9 @@ class CategoryScreenSubcategory {
     data['cid'] = cid;
     data['scid'] = scid;
     data['mid'] = mid;
+    if (productImages != null) {
+      data['product_images'] = productImages;
+    }
     return data;
   }
 }
@@ -134,13 +151,20 @@ class Category {
   String? name;
   String? image;
   int? cid;
+  List<String>? productImages;
 
-  Category({this.name, this.image, this.cid});
+  Category({this.name, this.image, this.cid, this.productImages});
 
   Category.fromJson(Map<String, dynamic> json) {
     name = json['name'];
     image = json['image'];
     cid = json['cid'];
+    if (json['product_images'] is List) {
+      productImages = (json['product_images'] as List)
+          .map((e) => e?.toString().trim() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
   }
 
   Map<String, dynamic> toJson() {
@@ -148,6 +172,9 @@ class Category {
     data['name'] = this.name;
     data['image'] = this.image;
     data['cid'] = this.cid;
+    if (this.productImages != null) {
+      data['product_images'] = this.productImages;
+    }
     return data;
   }
 }

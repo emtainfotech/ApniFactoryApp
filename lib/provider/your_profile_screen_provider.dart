@@ -93,6 +93,7 @@ class YourProfileScreenProvider extends ChangeNotifier {
         locationController.text = (rawLoc.toUpperCase() == 'NA') ? "" : rawLoc;
         whatsappnoController.text = getProfileModel?.data?.whatsappno ?? "";
         gstorpanController.text = getProfileModel?.data?.gstorpan ?? "";
+        gstverified = getProfileModel?.data?.isGstVerified ?? false;
         verifiedMobile = _digits10(mobileController.text);
         verifiedWhatsapp = _digits10(whatsappnoController.text);
         mobileOtpSent = false;
@@ -150,28 +151,29 @@ class YourProfileScreenProvider extends ChangeNotifier {
     try {
       if (gstorpan == null || gstorpan.isEmpty) {
         Utils.commonSnackBar(context,
-            height: height, message: "Please enter your 15-character GSTIN or 10-character PAN.");
+            height: height, message: "Please enter your 15-character GSTIN number.");
         return;
       }
 
-      // ✅ GST / PAN validation
-      if (gstorpan != null && gstorpan.isNotEmpty) {
-        if (!(isValidGST(gstorpan) || isValidPAN(gstorpan))) {
-          Utils.commonSnackBar(
-            context,
-            height: height,
-            message: "Please enter a valid GSTIN or PAN number.",
-          );
-          return;
-        }
+      if (!isValidGST(gstorpan.trim().toUpperCase())) {
+        Utils.commonSnackBar(
+          context,
+          height: height,
+          message: "Please enter a valid 15-digit GSTIN number (mandatory for orders).",
+        );
+        return;
       }
 
       loadingGstVerification = true;
       notifyListeners();
 
       GstVerificationModel? gstVerificationModel =
-          await CreatorApiServices.gstVerificationDetails(context,
-              gstNumber: gstorpan);
+          await CreatorApiServices.gstVerificationDetails(
+        context,
+        gstNumber: gstorpan.trim().toUpperCase(),
+        saveForCustomer: true,
+        requireGstin: true,
+      );
 
       if (gstVerificationModel != null && gstVerificationModel.code == 100) {
         gstverified = true;

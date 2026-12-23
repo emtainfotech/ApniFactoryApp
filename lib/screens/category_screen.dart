@@ -1,11 +1,11 @@
 import 'package:apni_factory/model/category_screen_model.dart';
 import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/provider/category_screen_provider.dart';
-import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/res/widgets/global_cart_container.dart';
+import 'package:apni_factory/res/widgets/swiggy_home_widgets.dart';
 import 'package:apni_factory/screens/brand_page_screen.dart';
 import 'package:apni_factory/screens/company_page_screen.dart';
 import 'package:apni_factory/screens/description_page_screen.dart';
@@ -434,24 +434,20 @@ class _CategoryScreenState extends State<CategoryScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Image Area
+                      // Image Area (Blinkit-style 2–3 random product collage when available)
                       Expanded(
                         flex: 7,
-                        child: ClipRRect(
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-                          child: Container(
-                            color: Colors.white,
-                            padding: const EdgeInsets.all(8),
-                            child: cat.image != null && cat.image!.isNotEmpty
-                                ? AppNetworkImage(
-                                    imageUrl: cat.image,
-                                    fit: BoxFit.contain,
-                                    fallbackIcon: Icons.category_outlined,
-                                  )
-                                : Image.asset(
-                                    AppAssetImage.logo,
-                                    fit: BoxFit.contain,
-                                  ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) =>
+                                CategoryProductCollagePoster(
+                              productImages: cat.productImages ?? const [],
+                              fallbackImage: cat.image,
+                              width: constraints.maxWidth,
+                              height: constraints.maxHeight,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ),
@@ -541,14 +537,13 @@ class _CategoryScreenState extends State<CategoryScreen>
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 90,
+            height: 132,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
               itemCount: subcategories.length,
               itemBuilder: (context, index) {
                 final sub = subcategories[index];
-                final String img = (sub.image ?? '').trim();
                 return InkWell(
                   onTap: () {
                     Navigator.push(
@@ -561,14 +556,14 @@ class _CategoryScreenState extends State<CategoryScreen>
                       ),
                     );
                   },
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   child: Container(
-                    width: 105,
+                    width: 108,
                     margin: const EdgeInsets.only(right: 10),
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: const Color(0xFFE5E7EB)),
                       boxShadow: [
                         BoxShadow(
@@ -581,17 +576,12 @@ class _CategoryScreenState extends State<CategoryScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: AppNetworkImage(
-                            imageUrl: (img.isNotEmpty && img != 'default.png')
-                                ? img
-                                : null,
-                            width: 40,
-                            height: 40,
-                            fit: BoxFit.cover,
-                            fallbackIcon: Icons.category_rounded,
-                          ),
+                        CategoryProductCollagePoster(
+                          productImages: sub.productImages ?? const [],
+                          fallbackImage: sub.image,
+                          width: 92,
+                          height: 78,
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         const SizedBox(height: 6),
                         Text(

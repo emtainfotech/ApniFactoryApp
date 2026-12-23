@@ -186,6 +186,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 if (context.mounted) {
                                   await Provider.of<CartScreenProvider>(context, listen: false)
                                       .userCart(context: context, isSilent: true);
+                                  await AppUpdateChecker.checkAndPrompt(
+                                    context,
+                                    homeConfig: provider.homeScreenModel?.data?.appUpdate,
+                                  );
                                 }
                               },
                               child: Container(
@@ -1495,6 +1499,40 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   left: 6,
                   child: Consumer<CartScreenProvider>(
                     builder: (context, cProv, _) {
+                      if (!product.isPurchasable) {
+                        return IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD97706),
+                              borderRadius: BorderRadius.circular(6),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.18),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.block_rounded, color: Colors.white, size: 10),
+                                const SizedBox(width: 3),
+                                Text(
+                                  "UNAVAILABLE",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
                       final int cQty = cProv.getProductCartQty(product.id ?? 0);
                       if (cQty > 0) {
                         return IgnorePointer(
@@ -1852,6 +1890,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       brandId: product.brandId?.toString() ?? "1",
       attributeId: effectiveAttrId?.toString(),
       isCompact: true,
+      isPurchasable: product.isPurchasable,
       onAddTap: () => showHomeProductSizePicker(
         context,
         product: product,
@@ -2015,15 +2054,47 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     final productsToShow = tierFiltered.isNotEmpty ? tierFiltered : baseProducts.take(12).toList();
 
-    // Filter related subcategories for this category
+    // Filter related subcategories for this category and sort by collage item count (3 -> 2 -> 1 -> 0)
+    // while preserving backend purchase/order ranking within each tier.
     final matchingSubcategories = allSubcategories
         .where((s) => s.maincategoryId == selectedId)
         .toList();
-    final subcategoriesToShow = (matchingSubcategories.isNotEmpty && selectedId != 0)
-        ? matchingSubcategories
-        : allSubcategories;
+    final List<HomeSubcategory> rawSubcategories =
+        (matchingSubcategories.isNotEmpty && selectedId != 0)
+            ? matchingSubcategories
+            : allSubcategories;
+
+    int collageTier(HomeSubcategory s) {
+      final int cnt = (s.productImages ?? const <String>[])
+          .map((e) => e.trim().toLowerCase())
+          .where((e) =>
+              e.isNotEmpty &&
+              e != 'default.png' &&
+              e != 'default.jpg' &&
+              !e.endsWith('/default.png') &&
+              !e.endsWith('/default.jpg'))
+          .toSet()
+          .length;
+      return cnt >= 3 ? 3 : cnt;
+    }
+
+    final List<HomeSubcategory> subcategoriesToShow = <HomeSubcategory>[
+      ...rawSubcategories.where((s) => collageTier(s) >= 3),
+      ...rawSubcategories.where((s) => collageTier(s) == 2),
+      ...rawSubcategories.where((s) => collageTier(s) == 1),
+      ...rawSubcategories.where((s) => collageTier(s) == 0),
+    ];
 
     final brandsToShow = allBrands.take(8).toList();
+    final List<HomeCompany> topCompanies = allCompanies.length > 6
+        ? allCompanies.take((allCompanies.length / 2).ceil()).toList()
+        : allCompanies;
+    final Set<int?> topCompanyIds = topCompanies.map((c) => c.id).toSet();
+    final List<HomeCompany> remainingCompanies = allCompanies
+        .where((c) => !topCompanyIds.contains(c.id))
+        .toList();
+    final List<HomeCompany> belowVerifiedCompanies =
+        remainingCompanies.isNotEmpty ? remainingCompanies : allCompanies;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -2031,7 +2102,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 1. Swiggy "Top Offers" Horizontal Portrait Company Cards with Photos
-          if (allCompanies.isNotEmpty) ...[
+          if (topCompanies.isNotEmpty) ...[
             const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2061,9 +2132,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
-                itemCount: allCompanies.length,
+                itemCount: topCompanies.length,
                 itemBuilder: (context, index) {
-                  final comp = allCompanies[index];
+                  final comp = topCompanies[index];
                   String? fallbackProdImg;
                   for (final p in allProducts) {
                     if (p.companyId == comp.id &&
@@ -2222,9 +2293,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
           ],
 
-          // IN-BETWEEN SLIDER 1: Subcategories Horizontal Slider
+          // IN-BETWEEN SLIDER 1: Subcategories Horizontal Slider (Blinkit 2–3 random products collage poster)
           if (subcategoriesToShow.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Row(
               children: [
                 const Icon(Icons.tune_rounded, size: 16, color: AppColors.primaryColor),
@@ -2232,16 +2303,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 Text(
                   "Explore Sub-Categories",
                   style: GoogleFonts.poppins(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.secondaryColor,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             SizedBox(
-              height: 95,
+              height: 136,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
@@ -2260,61 +2331,34 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       );
                     },
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     child: Container(
-                      width: 110,
+                      width: 98,
                       margin: const EdgeInsets.only(right: 10),
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.whiteColor,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisAlignment: MainAxisAlignment.start,
                         children: [
-                          Container(
-                            height: 44,
-                            width: 44,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFF7ED),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: (sub.image != null && sub.image!.isNotEmpty)
-                                  ? AppNetworkImage(
-                                      imageUrl: sub.image,
-                                      width: 44,
-                                      height: 44,
-                                      fit: BoxFit.cover,
-                                      fallbackIcon: Icons.category_outlined,
-                                    )
-                                  : const Icon(
-                                      Icons.category_outlined,
-                                      color: AppColors.primaryColor,
-                                      size: 22,
-                                    ),
-                            ),
+                          CategoryProductCollagePoster(
+                            productImages: sub.productImages ?? const [],
+                            fallbackImage: sub.image,
+                            width: 94,
+                            height: 88,
+                            borderRadius: BorderRadius.circular(14),
                           ),
-                          const SizedBox(height: 5),
-                          Text(
-                            sub.name ?? "",
-                            style: GoogleFonts.poppins(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.secondaryColor,
+                          const SizedBox(height: 6),
+                          Expanded(
+                            child: Text(
+                              sub.name ?? "",
+                              style: GoogleFonts.poppins(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF1E293B),
+                                height: 1.2,
+                              ),
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -2348,19 +2392,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
           ],
 
-          // IN-BETWEEN SLIDER 2: Brands & Verified Factory Companies with Warm Background
-          if (brandsToShow.isNotEmpty || allCompanies.isNotEmpty) ...[
-            const SizedBox(height: 12),
+          // IN-BETWEEN SLIDER 2: Redesigned Verified Factory Direct Section (prioritizing companies not shown above, with bigger images)
+          if (brandsToShow.isNotEmpty || belowVerifiedCompanies.isNotEmpty) ...[
+            const SizedBox(height: 14),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFFFFFBF5), Color(0xFFFFF3E8)],
+                  colors: [Color(0xFFFFFBF5), Color(0xFFFFF1E6)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFFFE0C2), width: 1.2),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFFFDDBF), width: 1.2),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2370,28 +2414,50 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.verified_rounded, size: 16, color: Color(0xFFEA580C)),
-                          const SizedBox(width: 6),
-                          Text(
-                            "Verified Factory Direct",
-                            style: GoogleFonts.poppins(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF9A3412),
+                          Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEA580C).withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(8),
                             ),
+                            child: const Icon(Icons.verified_rounded, size: 17, color: Color(0xFFEA580C)),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Verified Factory Direct",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF7C2D12),
+                                ),
+                              ),
+                              Text(
+                                remainingCompanies.isNotEmpty
+                                    ? "${belowVerifiedCompanies.length} More Direct Manufacturers"
+                                    : "Explore All Direct Manufacturers",
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF9A3412),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: const Color(0xFFEA580C),
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           "B2B BULK",
                           style: GoogleFonts.poppins(
-                            fontSize: 8.5,
+                            fontSize: 9,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
@@ -2399,19 +2465,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  // Companies horizontal list
-                  if (allCompanies.isNotEmpty)
+                  const SizedBox(height: 12),
+                  if (belowVerifiedCompanies.isNotEmpty)
                     SizedBox(
-                      height: 78,
+                      height: 196,
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
                         physics: const BouncingScrollPhysics(),
-                        itemCount: allCompanies.length,
+                        itemCount: belowVerifiedCompanies.length,
                         itemBuilder: (context, index) {
-                          final comp = allCompanies[index];
+                          final comp = belowVerifiedCompanies[index];
+                          String? fallbackProdImg;
+                          for (final p in allProducts) {
+                            if (p.companyId == comp.id &&
+                                (p.image ?? '').trim().isNotEmpty) {
+                              fallbackProdImg = p.image;
+                              break;
+                            }
+                          }
+                          final String rawPhoto = (comp.photo ?? '').trim().isNotEmpty
+                              ? comp.photo!.trim()
+                              : (fallbackProdImg ?? '').trim();
+                          final String imgUrl = AppAssetImage.buildStorageImageUrl(rawPhoto);
+                          final num mov = comp.minordervalue ?? 0;
+
                           return InkWell(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -2424,57 +2503,124 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               );
                             },
                             child: Container(
-                              width: 170,
-                              margin: const EdgeInsets.only(right: 10),
-                              padding: const EdgeInsets.all(8),
+                              width: 158,
+                              margin: const EdgeInsets.only(right: 12),
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(color: const Color(0xFFFED7AA)),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.05),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
                               ),
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Container(
-                                      height: 44,
-                                      width: 44,
-                                      color: const Color(0xFFFFF7ED),
-                                      child: AppNetworkImage(
-                                        imageUrl: AppAssetImage.buildStorageImageUrl(comp.photo),
-                                        width: 44,
-                                        height: 44,
-                                        fit: BoxFit.cover,
-                                        fallbackIcon: Icons.factory_outlined,
+                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
+                                    child: SizedBox(
+                                      height: 112,
+                                      width: 158,
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          AppNetworkImage(
+                                            imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
+                                            width: 158,
+                                            height: 112,
+                                            fit: BoxFit.cover,
+                                            fallbackIcon: Icons.factory_outlined,
+                                          ),
+                                          Positioned(
+                                            top: 7,
+                                            left: 7,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: comp.isPurchasable
+                                                    ? const Color(0xFF16A34A)
+                                                    : const Color(0xFFD97706),
+                                                borderRadius: BorderRadius.circular(5),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    comp.isPurchasable
+                                                        ? Icons.verified_rounded
+                                                        : Icons.block_rounded,
+                                                    size: 9,
+                                                    color: Colors.white,
+                                                  ),
+                                                  const SizedBox(width: 3),
+                                                  Text(
+                                                    comp.isPurchasable
+                                                        ? 'VERIFIED'
+                                                        : 'NOT PURCHASABLE',
+                                                    style: GoogleFonts.poppins(
+                                                      fontSize: 8,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
                                   Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          comp.name ?? "Factory Direct",
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.secondaryColor,
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            comp.name ?? "Factory Direct",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.secondaryColor,
+                                              height: 1.15,
+                                            ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        Text(
-                                          formatCompanyLocation(comp.city, comp.state),
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 9,
-                                            color: AppColors.lightText,
+                                          Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                formatCompanyLocation(comp.city, comp.state),
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 9.5,
+                                                  color: AppColors.lightText,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              Text(
+                                                mov > 0
+                                                    ? 'MOV ₹${mov.toStringAsFixed(0)} • Direct'
+                                                    : 'Factory Direct Rates',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: const Color(0xFFEA580C),
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -3053,6 +3199,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: () {
+                    FocusScope.of(context).unfocus();
+                    provider.clearSearch();
                     if (item.screen == "category") {
                       Navigator.push(
                         context,

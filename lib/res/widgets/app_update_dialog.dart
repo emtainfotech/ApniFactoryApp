@@ -21,6 +21,10 @@ class AppUpdateChecker {
   static const MethodChannel _channel =
       MethodChannel('com.app.apnifactory/bg_notif');
 
+  // Compile-time defaults kept in sync with pubspec.yaml for Web / fallback.
+  static const int fallbackVersionCode = 2031;
+  static const String fallbackVersionName = '14.0.11';
+
   static bool _dialogOpen = false;
   static bool _dismissedInSession = false;
 
@@ -30,10 +34,18 @@ class AppUpdateChecker {
       if (res != null) {
         final int code = int.tryParse('${res['versionCode'] ?? 0}') ?? 0;
         final String name = (res['versionName'] ?? '').toString().trim();
-        return InstalledAppVersion(versionCode: code, versionName: name);
+        if (code > 0 || name.isNotEmpty) {
+          return InstalledAppVersion(
+            versionCode: code > 0 ? code : fallbackVersionCode,
+            versionName: name.isNotEmpty ? name : fallbackVersionName,
+          );
+        }
       }
     } catch (_) {}
-    return const InstalledAppVersion(versionCode: 0, versionName: '');
+    return const InstalledAppVersion(
+      versionCode: fallbackVersionCode,
+      versionName: fallbackVersionName,
+    );
   }
 
   /// Compares semantic dotted version strings (e.g. "15.0.0" > "14.0.0").
@@ -56,6 +68,19 @@ class AppUpdateChecker {
     return false;
   }
 
+  static bool isUpdateRequired(
+    InstalledAppVersion installed,
+    AppUpdateConfig config,
+  ) {
+    final bool codeNewer = config.latestVersionCode > 0 &&
+        installed.versionCode > 0 &&
+        installed.versionCode < config.latestVersionCode;
+    final bool nameNewer = config.latestVersionName.isNotEmpty &&
+        installed.versionName.isNotEmpty &&
+        isRemoteVersionNewer(installed.versionName, config.latestVersionName);
+    return codeNewer || nameNewer;
+  }
+
   static Future<AppUpdateConfig?> fetchRemoteConfig() async {
     try {
       final resp = await ApiClient.instance.dio.get(ApiEndPoint.appVersionApi);
@@ -69,31 +94,50 @@ class AppUpdateChecker {
   }
 
   /// Checks whether the Play Store update popup should be shown right now.
-  /// Automatically stops showing once the installed app matches/exceeds the
-  /// released Play Store version or when disabled from the Admin Panel.
+  /// Shows when Admin enabled updates and either remote versionCode or versionName
+  /// is newer than the installed build; hides automatically once updated.
   static Future<void> checkAndPrompt(
     BuildContext context, {
     AppUpdateConfig? homeConfig,
+    bool ignoreSessionDismiss = false,
+    bool showUpToDateMessage = false,
   }) async {
     if (_dialogOpen) return;
 
     AppUpdateConfig? config = homeConfig;
     config ??= await fetchRemoteConfig();
-    if (config == null || !config.updateEnabled) return;
-
-    if (!config.forceUpdate && _dismissedInSession) return;
-
-    final installed = await getInstalledVersion();
-    bool needsUpdate = false;
-    if (config.latestVersionCode > 0 && installed.versionCode > 0) {
-      needsUpdate = installed.versionCode < config.latestVersionCode;
-    } else if (config.latestVersionName.isNotEmpty &&
-        installed.versionName.isNotEmpty) {
-      needsUpdate =
-          isRemoteVersionNewer(installed.versionName, config.latestVersionName);
+    if (config == null || !config.updateEnabled) {
+      if (showUpToDateMessage && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No Play Store update release is currently active.'),
+          ),
+        );
+      }
+      return;
     }
 
-    if (!needsUpdate || !context.mounted) return;
+    if (!config.forceUpdate && _dismissedInSession && !ignoreSessionDismiss) {
+      return;
+    }
+
+    final installed = await getInstalledVersion();
+    final bool needsUpdate = isUpdateRequired(installed, config);
+
+    if (!needsUpdate) {
+      if (showUpToDateMessage && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'You are on the latest release (v${installed.versionName} • Build ${installed.versionCode}).',
+            ),
+            backgroundColor: const Color(0xFF16A34A),
+          ),
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
 
     _dialogOpen = true;
     try {

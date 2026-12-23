@@ -61,6 +61,11 @@ class Data {
   List<Orderstatus>? orderstatus;
   OrderCancelWindow? cancelWindow;
   OrderReturnExchangeWindow? returnExchangeWindow;
+  bool? isDelivered;
+  bool? canAcknowledge;
+  int? sellerFulfilmentId;
+  String? orderDetailsReceiptUrl;
+  String? invoiceFormatUrl;
 
   Data(
       {this.id,
@@ -127,6 +132,29 @@ class Data {
         Map<String, dynamic>.from(json['return_exchange_window']),
       );
     }
+    isDelivered = json['is_delivered'] == true;
+    canAcknowledge = json['can_acknowledge'] == true;
+    sellerFulfilmentId = int.tryParse('${json['seller_fulfilment_id'] ?? ''}');
+    orderDetailsReceiptUrl = json['order_details_receipt_url']?.toString();
+    invoiceFormatUrl = json['invoice_format_url']?.toString();
+  }
+
+  bool get resolvedCanAcknowledge {
+    if (canAcknowledge != null) return canAcknowledge!;
+    if (isDelivered == true) return false;
+    final statuses = (orderstatus ?? const [])
+        .map((e) => (e.status ?? '').toLowerCase())
+        .toList();
+    final hasDelivOrCancel = statuses.any((s) =>
+        s.contains('deliver') ||
+        s.contains('complet') ||
+        s.contains('cancel') ||
+        s.contains('reject'));
+    if (hasDelivOrCancel) return false;
+    return statuses.any((s) =>
+        s.contains('out for') ||
+        s.contains('transit') ||
+        s.contains('dispatch'));
   }
 
   OrderCancelWindow get resolvedCancelWindow =>

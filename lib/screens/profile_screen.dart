@@ -2,6 +2,7 @@ import 'package:apni_factory/api_services/creator_api_services.dart';
 import 'package:apni_factory/provider/homeScreen_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
+import 'package:apni_factory/res/widgets/app_update_dialog.dart';
 import 'package:apni_factory/screens/address_screen.dart';
 import 'package:apni_factory/screens/change_password_screen.dart';
 import 'package:apni_factory/screens/Coupon_offer_screen.dart';
@@ -211,6 +212,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   _buildMenuTile(
+                    icon: Icons.system_update_rounded,
+                    iconColor: const Color(0xFFEA580C),
+                    iconBg: const Color(0xFFFFF7ED),
+                    title: "App Update & Release Info",
+                    subtitle: "Check for newer Play Store release",
+                    onTap: () => AppUpdateChecker.checkAndPrompt(
+                      context,
+                      ignoreSessionDismiss: true,
+                      showUpToDateMessage: true,
+                    ),
+                  ),
+                  _buildMenuTile(
                     icon: Icons.delete_outline_rounded,
                     iconColor: const Color(0xFFDC2626),
                     iconBg: const Color(0xFFFEF2F2),
@@ -272,12 +285,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        "Version 1.0.0 (Build 2)",
-                        style: GoogleFonts.poppins(
-                          fontSize: 10,
-                          color: const Color(0xFFCBD5E1),
-                        ),
+                      FutureBuilder<InstalledAppVersion>(
+                        future: AppUpdateChecker.getInstalledVersion(),
+                        builder: (context, snap) {
+                          final ver = snap.data;
+                          final String verText = ver != null
+                              ? "Version ${ver.versionName} (Build ${ver.versionCode})"
+                              : "Version ${AppUpdateChecker.fallbackVersionName} (Build ${AppUpdateChecker.fallbackVersionCode})";
+                          return Text(
+                            verText,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF94A3B8),
+                            ),
+                          );
+                        },
                       ),
                       const SizedBox(height: 40),
                     ],

@@ -4,6 +4,7 @@ import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/add_address_widget.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
+import 'package:apni_factory/res/widgets/buyer_gst_verification_dialog.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
 import 'package:apni_factory/screens/Coupon_offer_screen.dart';
@@ -24,6 +25,8 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
+  bool _checkingGst = false;
+
   @override
   void initState() {
     super.initState();
@@ -1272,7 +1275,7 @@ class _CartScreenState extends State<CartScreen> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 168,
+            height: 158,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
@@ -1766,47 +1769,70 @@ class _CartScreenState extends State<CartScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              onPressed: () {
-                final List<SellerGroupModel> shortfalls = provider.userCartModel?.sellerGroups
-                        ?.where((g) => !g.isMovSatisfied && g.configuredMov > 0)
-                        .toList() ??
-                    [];
+              onPressed: _checkingGst
+                  ? null
+                  : () async {
+                      final List<SellerGroupModel> shortfalls = provider.userCartModel?.sellerGroups
+                              ?.where((g) => !g.isMovSatisfied && g.configuredMov > 0)
+                              .toList() ??
+                          [];
 
-                if (shortfalls.isNotEmpty) {
-                  _showMovShortfallDialog(context, shortfalls);
-                  return;
-                }
+                      if (shortfalls.isNotEmpty) {
+                        _showMovShortfallDialog(context, shortfalls);
+                        return;
+                      }
 
-                if (provider.selectedAddressId == null) {
-                  Utils.commonSnackBar(
-                    context,
-                    height: height,
-                    message: "Please select delivery address first",
-                  );
-                  _showAddressBottomSheet(context, provider);
-                  return;
-                }
+                      if (provider.selectedAddressId == null) {
+                        Utils.commonSnackBar(
+                          context,
+                          height: height,
+                          message: "Please select delivery address first",
+                        );
+                        _showAddressBottomSheet(context, provider);
+                        return;
+                      }
 
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CheckOutScreen()),
-                );
-              },
-              child: Row(
-                children: [
-                  Text(
-                    "PROCEED TO PAY",
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: 0.5,
+                      setState(() => _checkingGst = true);
+                      bool gstOk = false;
+                      try {
+                        gstOk = await ensureBuyerGstVerifiedForCheckout(context);
+                      } finally {
+                        if (mounted) {
+                          setState(() => _checkingGst = false);
+                        }
+                      }
+
+                      if (!mounted || !gstOk) return;
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const CheckOutScreen()),
+                      );
+                    },
+              child: _checkingGst
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Row(
+                      children: [
+                        Text(
+                          "PROCEED TO PAY",
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
-                ],
-              ),
             ),
           ],
         ),

@@ -11,6 +11,7 @@ class OrderModel {
   bool? isUat;
   String? payuMode;
   String? checkoutUrl;
+  bool? gstVerificationRequired;
 
   OrderModel(
       {this.status,
@@ -24,12 +25,14 @@ class OrderModel {
       this.payuEnvironment,
       this.isUat,
       this.payuMode,
-      this.checkoutUrl});
+      this.checkoutUrl,
+      this.gstVerificationRequired});
 
   OrderModel.fromJson(Map<String, dynamic> json) {
     status = json['status'];
     code = json['code'];
     msg = json['msg'];
+    gstVerificationRequired = json['gst_verification_required'] == true;
     data = json['data'] != null ? Data.fromJson(json['data']) : null;
     hash = json['hash']?.toString();
     furl = json['furl']?.toString();

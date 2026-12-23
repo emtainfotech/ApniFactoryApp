@@ -5,6 +5,7 @@ import 'package:apni_factory/api_services/hash_service';
 import 'package:apni_factory/config/api_config.dart';
 import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
+import 'package:apni_factory/res/widgets/buyer_gst_verification_dialog.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/res/widgets/round_button.dart';
 import 'package:apni_factory/screens/payment_failure_screen.dart';
@@ -262,6 +263,11 @@ class _CheckOutScreenState extends State<CheckOutScreen>
                                   if (_isSubmittingOrder) return;
                                   setState(() => _isSubmittingOrder = true);
                                   try {
+                                    final bool gstOk =
+                                        await ensureBuyerGstVerifiedForCheckout(
+                                            context);
+                                    if (!mounted || !gstOk) return;
+
                                     await provider.order(
                                       context: context,
                                       height: height,
@@ -269,15 +275,32 @@ class _CheckOutScreenState extends State<CheckOutScreen>
                                           provider.selectedAddressId ?? "",
                                     );
                                     if (!mounted) return;
-                                    final orderModel = provider.orderModel;
+                                    var orderModel = provider.orderModel;
+                                    if (orderModel?.gstVerificationRequired ==
+                                        true) {
+                                      final bool verifiedNow =
+                                          await showBuyerGstVerificationDialog(
+                                        context,
+                                      );
+                                      if (!mounted || !verifiedNow) return;
+                                      await provider.order(
+                                        context: context,
+                                        height: height,
+                                        addressId:
+                                            provider.selectedAddressId ?? "",
+                                      );
+                                      if (!mounted) return;
+                                      orderModel = provider.orderModel;
+                                    }
                                     if (orderModel == null ||
                                         orderModel.data == null ||
                                         orderModel.hashparameter == null) {
                                       ScaffoldMessenger.of(context)
                                           .showSnackBar(
-                                        const SnackBar(
-                                            content:
-                                                Text("Order creation failed")),
+                                        SnackBar(
+                                            content: Text(
+                                                orderModel?.msg ??
+                                                    "Order creation failed")),
                                       );
                                       return;
                                     }

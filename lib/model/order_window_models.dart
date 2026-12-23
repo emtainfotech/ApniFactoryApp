@@ -54,10 +54,14 @@ class CancelReasonOption {
 
 class OrderCancelWindow {
   final int windowHours;
+  final String policyMode;
   final bool eligible;
   final bool isCancelled;
   final bool isDispatched;
   final bool isDelivered;
+  final bool sellerAccepted;
+  final bool sellerInvoiceUploaded;
+  final String? sellerInvoiceNo;
   final bool withinWindow;
   final String? expiresAt;
   final int secondsRemaining;
@@ -66,10 +70,14 @@ class OrderCancelWindow {
 
   const OrderCancelWindow({
     required this.windowHours,
+    this.policyMode = 'until_seller_accept_and_invoice',
     required this.eligible,
     required this.isCancelled,
     required this.isDispatched,
     required this.isDelivered,
+    this.sellerAccepted = false,
+    this.sellerInvoiceUploaded = false,
+    this.sellerInvoiceNo,
     required this.withinWindow,
     this.expiresAt,
     required this.secondsRemaining,
@@ -87,10 +95,15 @@ class OrderCancelWindow {
     return OrderCancelWindow(
       windowHours:
           num.tryParse(json['window_hours']?.toString() ?? '')?.toInt() ?? 24,
+      policyMode: (json['policy_mode'] ?? 'until_seller_accept_and_invoice')
+          .toString(),
       eligible: json['eligible'] == true,
       isCancelled: json['is_cancelled'] == true,
       isDispatched: json['is_dispatched'] == true,
       isDelivered: json['is_delivered'] == true,
+      sellerAccepted: json['seller_accepted'] == true,
+      sellerInvoiceUploaded: json['seller_invoice_uploaded'] == true,
+      sellerInvoiceNo: json['seller_invoice_no']?.toString(),
       withinWindow: json['within_window'] == true,
       expiresAt: json['expires_at']?.toString(),
       secondsRemaining:
@@ -102,11 +115,14 @@ class OrderCancelWindow {
     );
   }
 
-  /// Resolves from server JSON if provided; otherwise computes cleanly from order timestamps & status list.
+  /// Resolves from server JSON if provided; otherwise computes cleanly from order status & invoice state.
   static OrderCancelWindow fromApiOrFallback({
     Map<String, dynamic>? raw,
     String? createdAt,
     Iterable<String> statuses = const [],
+    String? trackInvoiceNo,
+    String? trackInvoiceFile,
+    num? trackStatus,
   }) {
     if (raw != null && raw.containsKey('eligible')) {
       return OrderCancelWindow.fromJson(raw);
@@ -116,6 +132,7 @@ class OrderCancelWindow {
     bool cancelled = false;
     bool dispatched = false;
     bool delivered = false;
+    bool accepted = trackStatus == 1;
 
     for (final s in statuses) {
       final low = s.toLowerCase().trim();
@@ -124,24 +141,34 @@ class OrderCancelWindow {
           low.contains('fail')) {
         cancelled = true;
       }
-      if (low.contains('deliver') || low.contains('complet')) {
+      if (low.contains('deliver') ||
+          low.contains('complet') ||
+          low.contains('acknowledg')) {
         delivered = true;
+        accepted = true;
       }
       if (low.contains('dispatch') ||
           low.contains('transit') ||
           low.contains('ship') ||
           low.contains('out for')) {
         dispatched = true;
+        accepted = true;
+      }
+      if (low.contains('process') ||
+          low.contains('accept') ||
+          low.contains('confirm')) {
+        accepted = true;
       }
     }
 
-    final parsedCreated = createdAt != null ? DateTime.tryParse(createdAt) : null;
-    final expiresDt = parsedCreated?.add(const Duration(hours: windowHours));
-    final secs = expiresDt != null
-        ? expiresDt.difference(DateTime.now()).inSeconds.clamp(0, 86400 * 2)
-        : 0;
-    final within = expiresDt != null && DateTime.now().isBefore(expiresDt);
-    final eligible = !cancelled && !delivered && !dispatched && within;
+    final cleanInvNo = (trackInvoiceNo ?? '').trim();
+    final cleanInvFile = (trackInvoiceFile ?? '').trim();
+    final hasSellerInvoice =
+        (cleanInvNo.isNotEmpty && cleanInvNo.toUpperCase() != 'NA') ||
+            (cleanInvFile.isNotEmpty && cleanInvFile.toUpperCase() != 'NA');
+
+    final lockedBySeller = accepted && hasSellerInvoice;
+    final eligible = !cancelled && !delivered && !dispatched && !lockedBySeller;
 
     String msg;
     if (cancelled) {
@@ -150,27 +177,43 @@ class OrderCancelWindow {
       msg = 'Order delivered. Please use Return / Exchange instead.';
     } else if (dispatched) {
       msg = 'Order has already been dispatched and cannot be cancelled.';
-    } else if (!within) {
-      msg = 'The 24-hour cancellation window has expired.';
+    } else if (lockedBySeller) {
+      msg =
+          'Seller has accepted the order and uploaded their invoice, so cancellation is closed.';
+    } else if (accepted) {
+      msg =
+          'Seller accepted the order; cancellation remains open until seller uploads their invoice.';
     } else {
-      msg = 'You can cancel this order within 24 hours of placing it.';
+      msg =
+          'You can cancel this order until the seller accepts payment/order and uploads their invoice.';
     }
 
     return OrderCancelWindow(
       windowHours: windowHours,
+      policyMode: 'until_seller_accept_and_invoice',
       eligible: eligible,
       isCancelled: cancelled,
       isDispatched: dispatched,
       isDelivered: delivered,
-      withinWindow: within,
-      expiresAt: expiresDt?.toIso8601String(),
-      secondsRemaining: eligible ? secs : 0,
+      sellerAccepted: accepted,
+      sellerInvoiceUploaded: hasSellerInvoice,
+      sellerInvoiceNo:
+          cleanInvNo.isNotEmpty && cleanInvNo.toUpperCase() != 'NA'
+              ? cleanInvNo
+              : null,
+      withinWindow: eligible,
+      expiresAt: null,
+      secondsRemaining: 0,
       reason: msg,
       commonReasons: CancelReasonOption.defaultReasons,
     );
   }
 
   String get formattedRemainingTime {
+    if (policyMode == 'until_seller_accept_and_invoice') {
+      if (!eligible) return 'Closed';
+      return sellerAccepted ? 'Until Invoice Upload' : 'Until Accepted & Invoiced';
+    }
     if (secondsRemaining <= 0) return 'Expired';
     final int hrs = secondsRemaining ~/ 3600;
     final int mins = (secondsRemaining % 3600) ~/ 60;

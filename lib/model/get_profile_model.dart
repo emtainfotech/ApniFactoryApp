@@ -32,6 +32,12 @@ class Data {
   String? mobile;
   String? whatsappno;
   String? gstorpan;
+  bool? gstVerified;
+  String? gstLegalName;
+  String? gstTradeName;
+  String? gstStatus;
+  String? gstAddress;
+  String? gstVerifiedAt;
   String? lastlogin;
   String? password;
   String? type;
@@ -54,6 +60,12 @@ class Data {
       this.mobile,
       this.whatsappno,
       this.gstorpan,
+      this.gstVerified,
+      this.gstLegalName,
+      this.gstTradeName,
+      this.gstStatus,
+      this.gstAddress,
+      this.gstVerifiedAt,
       this.lastlogin,
       this.password,
       this.type,
@@ -76,6 +88,16 @@ class Data {
     mobile = json['mobile'];
     whatsappno = json['whatsappno'];
     gstorpan = json['gstorpan'];
+    final rawVerified = json['gst_verified'];
+    gstVerified = rawVerified == true ||
+        rawVerified == 1 ||
+        rawVerified?.toString() == '1' ||
+        rawVerified?.toString().toLowerCase() == 'true';
+    gstLegalName = json['gst_legal_name']?.toString();
+    gstTradeName = json['gst_trade_name']?.toString();
+    gstStatus = json['gst_status']?.toString();
+    gstAddress = json['gst_address']?.toString();
+    gstVerifiedAt = json['gst_verified_at']?.toString();
     lastlogin = json['lastlogin'];
     password = json['password'];
     type = json['type'];
@@ -115,5 +137,16 @@ class Data {
     data['otp'] = this.otp;
     data['regby'] = this.regby;
     return data;
+  }
+
+  static final RegExp gstRegex =
+      RegExp(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$');
+
+  bool get isGstVerified {
+    final cleaned = (gstorpan ?? '').trim().toUpperCase();
+    if (!gstRegex.hasMatch(cleaned)) {
+      return false;
+    }
+    return gstVerified == true || (gstVerifiedAt ?? '').trim().isNotEmpty;
   }
 }

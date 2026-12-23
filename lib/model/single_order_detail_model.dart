@@ -65,6 +65,15 @@ class Data {
   Track? track;
   List<Status>? status;
   String? invoiceurl;
+  String? orderDetailsReceiptUrl;
+  bool? isDelivered;
+  bool? canAcknowledge;
+  int? sellerFulfilmentId;
+  String? sellerInvoiceNo;
+  String? sellerInvoiceUrl;
+  bool? sellerInvoiceUploaded;
+  String? ewayBillNo;
+  String? ewayBillUrl;
   OrderCancelWindow? cancelWindow;
   OrderReturnExchangeWindow? returnExchangeWindow;
 
@@ -139,6 +148,15 @@ class Data {
       });
     }
     invoiceurl = json['invoiceurl'];
+    orderDetailsReceiptUrl = json['order_details_receipt_url']?.toString();
+    isDelivered = json['is_delivered'] == true;
+    canAcknowledge = json['can_acknowledge'] == true;
+    sellerFulfilmentId = _parseInt(json['seller_fulfilment_id']);
+    sellerInvoiceNo = json['seller_invoice_no']?.toString();
+    sellerInvoiceUrl = json['seller_invoice_url']?.toString();
+    sellerInvoiceUploaded = json['seller_invoice_uploaded'] == true;
+    ewayBillNo = json['eway_bill_no']?.toString();
+    ewayBillUrl = json['eway_bill_url']?.toString();
     if (json['cancel_window'] is Map) {
       cancelWindow = OrderCancelWindow.fromJson(
         Map<String, dynamic>.from(json['cancel_window']),
@@ -158,6 +176,9 @@ class Data {
         statuses: (status ?? const [])
             .map((e) => (e.status ?? '').toString())
             .toList(),
+        trackInvoiceNo: track?.invoiceno,
+        trackInvoiceFile: track?.invoice,
+        trackStatus: track?.status,
       );
 
   OrderReturnExchangeWindow get resolvedReturnExchangeWindow =>

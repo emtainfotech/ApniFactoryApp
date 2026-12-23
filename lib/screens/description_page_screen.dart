@@ -570,6 +570,36 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
               height: 1.3,
             ),
           ),
+          if (!((productData.isPurchasable as bool? ?? true) &&
+              (productData.sellerdetail?.isPurchasable as bool? ?? true))) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFCD34D)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.block_rounded,
+                      size: 16, color: Color(0xFF92400E)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "Currently Unavailable — This product is shown for preview only and cannot be purchased right now.",
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
 
           // Price & Savings Row
@@ -830,7 +860,29 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                       const SizedBox(width: 12),
 
                       // Direct Quantity Stepper or Mini Add
-                      if (isInCart)
+                      if (!((provider.productDetailModel?.data?.isPurchasable ??
+                              true) &&
+                          (provider.productDetailModel?.data?.sellerdetail
+                                  ?.isPurchasable ??
+                              true)))
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFCD34D)),
+                          ),
+                          child: Text(
+                            "Unavailable",
+                            style: GoogleFonts.poppins(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF92400E),
+                            ),
+                          ),
+                        )
+                      else if (isInCart)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                           decoration: BoxDecoration(
@@ -1352,7 +1404,34 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
           // Add to Cart / Quantity Stepper on right
           Expanded(
             flex: 6,
-            child: isSelectedInCart && selectedCartAttr != null
+            child: !((productData.isPurchasable as bool? ?? true) &&
+                    (productData.sellerdetail?.isPurchasable as bool? ?? true))
+                ? Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFFCD34D)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.block_rounded,
+                            color: Color(0xFF92400E), size: 18),
+                        const SizedBox(width: 8),
+                        Text(
+                          "CURRENTLY UNAVAILABLE",
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF92400E),
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : isSelectedInCart && selectedCartAttr != null
                 ? Container(
                     height: 48,
                     decoration: BoxDecoration(

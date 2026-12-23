@@ -15,6 +15,7 @@ class ProductCartStepperButton extends StatelessWidget {
   final String? attributeId;
   final bool isCompact;
   final bool isFullWidth;
+  final bool isPurchasable;
   final VoidCallback? onAdded;
   final VoidCallback? onAddTap;
 
@@ -25,6 +26,7 @@ class ProductCartStepperButton extends StatelessWidget {
     this.attributeId,
     this.isCompact = false,
     this.isFullWidth = false,
+    this.isPurchasable = true,
     this.onAdded,
     this.onAddTap,
   });
@@ -32,6 +34,44 @@ class ProductCartStepperButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (productId <= 0) return const SizedBox.shrink();
+
+    if (!isPurchasable) {
+      return Container(
+        width: isFullWidth ? double.infinity : null,
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 7 : 10,
+          vertical: isCompact ? 4 : 5.5,
+        ),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEF3C7),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: const Color(0xFFFCD34D),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.block_rounded,
+              size: isCompact ? 11 : 13,
+              color: const Color(0xFF92400E),
+            ),
+            const SizedBox(width: 3),
+            Text(
+              isCompact ? 'Unavailable' : 'Not Purchasable',
+              style: GoogleFonts.poppins(
+                fontSize: isCompact ? 9 : 10.5,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF92400E),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     final int? targetAttrId = int.tryParse(attributeId ?? '');
     final bool hasTargetAttr = targetAttrId != null && targetAttrId > 0;

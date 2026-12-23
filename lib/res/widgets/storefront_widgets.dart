@@ -206,11 +206,13 @@ class StorefrontSearchBar extends StatelessWidget {
 class StorefrontSearchResults extends StatelessWidget {
   final search_model.SearchModel searchModel;
   final double height;
+  final VoidCallback? onResultTap;
 
   const StorefrontSearchResults({
     super.key,
     required this.searchModel,
     required this.height,
+    this.onResultTap,
   });
 
   @override
@@ -236,6 +238,8 @@ class StorefrontSearchResults extends StatelessWidget {
         return InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () {
+            FocusScope.of(context).unfocus();
+            onResultTap?.call();
             if (screen == 'category') {
               Navigator.push(
                 context,

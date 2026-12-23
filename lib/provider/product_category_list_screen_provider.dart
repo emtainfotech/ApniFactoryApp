@@ -143,14 +143,30 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
           productListBySubCategoryScreenModel!.code == 100) {
         loadingProductListBySubcategory = false;
         productDetails = productListBySubCategoryScreenModel?.data?.product ?? [];
-        // Preserve existing subCategoryDetails if new response has null or empty subcategories
-        if (productListBySubCategoryScreenModel?.data?.subcategory != null &&
-            productListBySubCategoryScreenModel!.data!.subcategory!.isNotEmpty) {
-          final updatedList = productListBySubCategoryScreenModel!.data!.subcategory!;
-          subCategoryDetails = updatedList;
-          final newIdx = updatedList.indexWhere((s) =>
-              s.highlight == true ||
-              (scid > 0 ? (s.scid ?? 0) == scid : (s.cid == sid && (s.scid ?? 0) == 0)));
+        // Preserve existing subCategoryDetails if new response has null/empty or fewer items,
+        // and carry over cached productImages if any entry lacks them.
+        final updatedList = productListBySubCategoryScreenModel?.data?.subcategory;
+        if (updatedList != null && updatedList.isNotEmpty) {
+          final existingList = subCategoryDetails ?? [];
+          if (existingList.length <= updatedList.length) {
+            final Map<String, List<String>?> existingImgByKey = {
+              for (final item in existingList)
+                '${item.cid ?? 0}:${item.scid ?? 0}': (item.productImages as List<String>?),
+            };
+            for (final item in updatedList) {
+              if (item.productImages == null) {
+                final prev = existingImgByKey['${item.cid ?? 0}:${item.scid ?? 0}'];
+                if (prev != null && prev.isNotEmpty) {
+                  item.productImages = prev;
+                }
+              }
+            }
+            subCategoryDetails = updatedList;
+          }
+          final currentList = subCategoryDetails ?? updatedList;
+          final newIdx = currentList.indexWhere((s) =>
+              (scid > 0 ? (s.scid ?? 0) == scid : (s.cid == sid && (s.scid ?? 0) == 0)) ||
+              s.highlight == true);
           if (newIdx >= 0) {
             selectedCategoryIndex = newIdx;
           }

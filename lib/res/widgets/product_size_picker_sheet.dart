@@ -144,6 +144,7 @@ class ProductSizePickerSheet {
     ValueChanged<ProductPackOption>? onOptionSelected,
     VoidCallback? onVisitFactory,
     bool isHomeScreen = false,
+    bool isPurchasable = true,
   }) {
     HapticFeedback.selectionClick();
     return showModalBottomSheet<void>(
@@ -170,6 +171,7 @@ class ProductSizePickerSheet {
           onOptionSelected: onOptionSelected,
           onVisitFactory: onVisitFactory,
           isHomeScreen: isHomeScreen,
+          isPurchasable: isPurchasable,
         );
       },
     );
@@ -192,6 +194,7 @@ class _ProductSizePickerContent extends StatefulWidget {
   final ValueChanged<ProductPackOption>? onOptionSelected;
   final VoidCallback? onVisitFactory;
   final bool isHomeScreen;
+  final bool isPurchasable;
 
   const _ProductSizePickerContent({
     required this.productId,
@@ -209,6 +212,7 @@ class _ProductSizePickerContent extends StatefulWidget {
     this.onOptionSelected,
     this.onVisitFactory,
     this.isHomeScreen = false,
+    this.isPurchasable = true,
   });
 
   @override
@@ -453,6 +457,36 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
 
             const Divider(height: 18, color: Color(0xFFF1F5F9)),
 
+            if (!widget.isPurchasable)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFCD34D)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded,
+                        size: 16, color: Color(0xFF92400E)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Currently Unavailable — Displayed for preview only and cannot be purchased right now.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
             if (_loading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
@@ -626,6 +660,7 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
                                   attributeId: (aid != null && aid > 0)
                                       ? aid.toString()
                                       : null,
+                                  isPurchasable: widget.isPurchasable,
                                   onAdded: () {
                                     if (mounted) {
                                       setState(() => _activeAttrId = aid);

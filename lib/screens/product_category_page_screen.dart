@@ -9,6 +9,7 @@ import 'package:apni_factory/res/widgets/app_state_views.dart';
 import 'package:apni_factory/res/widgets/global_cart_container.dart';
 import 'package:apni_factory/res/widgets/product_cart_stepper_button.dart';
 import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
+import 'package:apni_factory/res/widgets/swiggy_home_widgets.dart';
 import 'package:apni_factory/screens/cart_screen.dart';
 import 'package:apni_factory/screens/description_page_screen.dart';
 import 'package:flutter/material.dart';
@@ -353,49 +354,25 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Container(
-                                    height: 48,
-                                    width: 48,
+                                    height: 54,
+                                    width: 60,
                                     decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? Colors.white
-                                          : const Color(0xFFF9FAFB),
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                         color: isSelected
-                                            ? const Color(0xFFFFEDD5)
-                                            : const Color(0xFFE5E7EB),
-                                        width: 1,
+                                            ? const Color(0xFFEA580C)
+                                            : const Color(0xFFE2E8F0),
+                                        width: isSelected ? 1.5 : 1,
                                       ),
-                                      boxShadow: isSelected
-                                          ? [
-                                              BoxShadow(
-                                                color: const Color(0xFFEA580C)
-                                                    .withOpacity(0.08),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 2),
-                                              )
-                                            ]
-                                          : [],
                                     ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: (subcat.image != null &&
-                                              subcat.image.isNotEmpty &&
-                                              subcat.image != "default.png")
-                                          ? AppNetworkImage(
-                                              imageUrl:
-                                                  AppAssetImage.buildStorageImageUrl(subcat.image),
-                                              width: 48,
-                                              height: 48,
-                                              fit: BoxFit.cover,
-                                              fallbackIcon:
-                                                  Icons.category_outlined,
-                                            )
-                                          : const Icon(
-                                              Icons.category_outlined,
-                                              size: 22,
-                                              color: Color(0xFF9CA3AF),
-                                            ),
+                                    child: CategoryProductCollagePoster(
+                                      productImages: (subcat.productImages is List<String>)
+                                          ? (subcat.productImages as List<String>)
+                                          : const <String>[],
+                                      fallbackImage: subcat.image?.toString(),
+                                      width: 58,
+                                      height: 52,
+                                      borderRadius: BorderRadius.circular(11),
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -643,6 +620,16 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
       prod.name?.toString() ?? "",
       prod.color?.toString(),
     );
+    final provider = Provider.of<ProductCategoryListScreenProvider>(
+      context,
+      listen: false,
+    );
+    final bool companyPurchasable =
+        provider.productListBySubCategoryScreenModel?.data?.isPurchasable ??
+            provider.productCategoryListScreenModel?.data?.isPurchasable ??
+            true;
+    final bool isProdPurchasable =
+        (prod.isPurchasable ?? true) && companyPurchasable;
 
     void openAllSizesPopup() {
       _showVariantPickerSheet(
@@ -658,6 +645,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
         shadeName: prod.color?.toString(),
         variants: variants,
         selectedAttributeId: effectiveAttrId,
+        isPurchasable: isProdPurchasable,
       );
     }
 
@@ -765,6 +753,32 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                                   fit: BoxFit.cover,
                                   fallbackIcon: Icons.palette_outlined,
                                 ),
+                        ),
+                      ),
+                    ),
+                  if (!isProdPurchasable)
+                    Positioned(
+                      bottom: 6,
+                      left: 6,
+                      right: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7).withOpacity(0.95),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFFFCD34D)),
+                        ),
+                        child: Text(
+                          'CURRENTLY UNAVAILABLE',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF92400E),
+                          ),
                         ),
                       ),
                     ),
@@ -924,6 +938,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                               ? effectiveAttrId.toString()
                               : null,
                           isCompact: true,
+                          isPurchasable: isProdPurchasable,
                           onAddTap: openAllSizesPopup,
                         ),
                       ],
@@ -951,6 +966,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
     String? shadeName,
     required List<ProductSizeVariant> variants,
     required int? selectedAttributeId,
+    bool isPurchasable = true,
   }) {
     final List<ProductPackOption> options = variants
         .map((v) => ProductPackOption(
@@ -976,6 +992,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
       shadeName: shadeName,
       selectedAttributeId: selectedAttributeId,
       options: options,
+      isPurchasable: isPurchasable,
       onOptionSelected: (opt) {
         final matched = variants.firstWhere(
           (v) => v.attributeId == opt.attributeId,

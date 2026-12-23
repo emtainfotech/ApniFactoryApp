@@ -163,7 +163,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
       return list.where((item) {
         final t = (item.type ?? '').toLowerCase();
         final sc = (item.screen ?? '').toLowerCase();
-        return t == 'promo' || t == 'broadcast' || sc == 'coupon' || sc == 'product';
+        return t == 'promo' ||
+            t == 'broadcast' ||
+            t == 'brand_registered' ||
+            t == 'new_coupon' ||
+            sc == 'coupon' ||
+            sc == 'product' ||
+            sc == 'brand' ||
+            sc == 'branddetail';
       }).toList();
     } else if (_activeFilter == 'System') {
       return list.where((item) {
@@ -178,20 +185,31 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Widget _buildNotificationCard(Data item) {
     final bool isUnread = (item.msgread ?? 0) == 0;
     final String type = (item.type ?? 'system').toLowerCase();
-    final bool hasImage = item.image != null && item.image!.isNotEmpty;
-    final bool hasDeepLink = item.screen != null &&
-        item.screen!.isNotEmpty &&
-        item.screen!.toLowerCase() != 'none';
+    final String screenLower = (item.screen ?? '').toLowerCase();
+    final bool isBrandNotif = type == 'brand_registered' ||
+        screenLower == 'branddetail' ||
+        screenLower == 'brand';
+    final bool hasImage = item.image != null && item.image!.trim().isNotEmpty;
+    final String effectiveTargetUrl = (item.targetUrl ?? item.deepLink ?? '').trim();
+    final bool hasTargetUrl = effectiveTargetUrl.isNotEmpty;
+    final bool hasDeepLink = (item.screen != null &&
+            item.screen!.isNotEmpty &&
+            item.screen!.toLowerCase() != 'none') ||
+        hasTargetUrl;
 
     IconData iconData = Icons.notifications_active_rounded;
     Color iconBg = const Color(0xFFEFF6FF);
     Color iconColor = const Color(0xFF2563EB);
 
-    if (type == 'order' || (item.title ?? '').toLowerCase().contains('order')) {
+    if (isBrandNotif) {
+      iconData = Icons.verified_rounded;
+      iconBg = const Color(0xFFFEF3C7);
+      iconColor = const Color(0xFFD97706);
+    } else if (type == 'order' || (item.title ?? '').toLowerCase().contains('order')) {
       iconData = Icons.local_shipping_rounded;
       iconBg = const Color(0xFFF0FDF4);
       iconColor = const Color(0xFF16A34A);
-    } else if (type == 'promo' || type == 'broadcast' || (item.title ?? '').toLowerCase().contains('sale')) {
+    } else if (type == 'promo' || type == 'broadcast' || type == 'new_coupon' || (item.title ?? '').toLowerCase().contains('sale')) {
       iconData = Icons.local_fire_department_rounded;
       iconBg = const Color(0xFFFFF7ED);
       iconColor = const Color(0xFFEA580C);
@@ -204,8 +222,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
           HapticFeedback.lightImpact();
           if (hasDeepLink) {
             NotificationServices().handleNotificationNavigation({
-              'screen': item.screen,
-              'screenid': item.screenid ?? item.deepLink,
+              'screen': (item.screen != null && item.screen!.isNotEmpty)
+                  ? item.screen
+                  : (hasTargetUrl ? 'web' : 'none'),
+              'screenid': (item.screenid != null && item.screenid!.isNotEmpty)
+                  ? item.screenid
+                  : effectiveTargetUrl,
+              'target_url': effectiveTargetUrl,
             });
           }
         },
@@ -230,19 +253,38 @@ class _NotificationScreenState extends State<NotificationScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Row (Icon + Title + Time Ago + Unread dot)
+              // Header Row (Brand Logo or Icon + Title + Time Ago + Unread dot)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: iconBg,
-                      shape: BoxShape.circle,
+                  if (isBrandNotif && hasImage)
+                    Container(
+                      width: 44,
+                      height: 44,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: AppNetworkImage(
+                        imageUrl: item.image,
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.contain,
+                        fallbackIcon: Icons.verified_rounded,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: iconBg,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(iconData, color: iconColor, size: 20),
                     ),
-                    child: Icon(iconData, color: iconColor, size: 20),
-                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -286,45 +328,68 @@ class _NotificationScreenState extends State<NotificationScreen> {
               const SizedBox(height: 8),
 
               // Message Body
-              Padding(
-                padding: const EdgeInsets.only(left: 48),
-                child: Text(
-                  item.body ?? "",
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: const Color(0xFF475569),
+              if ((item.body ?? '').trim().isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.only(left: (isBrandNotif && hasImage) ? 54 : 48),
+                  child: Text(
+                    item.body ?? "",
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: const Color(0xFF475569),
+                    ),
                   ),
                 ),
-              ),
 
-              // Optional Banner Image
+              // Brand Logo Showcase / Banner Image
               if (hasImage) ...[
                 const SizedBox(height: 10),
                 Padding(
-                  padding: const EdgeInsets.only(left: 48),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: AppNetworkImage(
-                      imageUrl: item.image,
-                      height: 120,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      fallbackIcon: Icons.notifications_active_outlined,
+                  padding: EdgeInsets.only(left: (isBrandNotif && hasImage) ? 54 : 48),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: AppNetworkImage(
+                        imageUrl: item.image,
+                        height: isBrandNotif ? 105 : 120,
+                        width: double.infinity,
+                        fit: isBrandNotif ? BoxFit.contain : BoxFit.cover,
+                        fallbackIcon: Icons.notifications_active_outlined,
+                      ),
                     ),
                   ),
                 ),
               ],
 
-              // Deep Link Action Pill
+              // Target URL + Deep Link Action Pill
               if (hasDeepLink) ...[
                 const SizedBox(height: 10),
                 Padding(
-                  padding: const EdgeInsets.only(left: 48),
-                  child: Row(
+                  padding: EdgeInsets.only(left: (isBrandNotif && hasImage) ? 54 : 48),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (hasTargetUrl) ...[
+                        Text(
+                          effectiveTargetUrl,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            color: const Color(0xFF2563EB),
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFF7ED),
                           borderRadius: BorderRadius.circular(8),
@@ -368,7 +433,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
       case 'category':
         return 'Explore Category';
       case 'brand':
-        return 'View Brand Factory';
+      case 'branddetail':
+        return 'View Brand & Target Page';
       case 'coupon':
         return 'View Offers';
       case 'orders':

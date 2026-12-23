@@ -328,6 +328,7 @@ class HomeProduct {
   String? packSize;
   int? packPcs;
   int? attributeId;
+  bool isPurchasable = true;
   List<HomeProductSizeVariant> attributes = [];
 
   HomeProduct({
@@ -352,8 +353,16 @@ class HomeProduct {
     this.packSize,
     this.packPcs,
     this.attributeId,
+    this.isPurchasable = true,
     List<HomeProductSizeVariant>? attributes,
   }) : attributes = attributes ?? [];
+
+  static bool _parseBoolDefaultTrue(dynamic val) {
+    if (val == null) return true;
+    if (val is bool) return val;
+    final lower = val.toString().trim().toLowerCase();
+    return lower != '0' && lower != 'false' && lower != 'no';
+  }
 
   HomeProduct.fromJson(Map<String, dynamic> json) {
     id = int.tryParse('${json['id'] ?? json['product_id'] ?? json['pid'] ?? ''}');
@@ -377,6 +386,7 @@ class HomeProduct {
     packSize = json['pack_size'];
     packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
     attributeId = int.tryParse('${json['attribute_id'] ?? ''}');
+    isPurchasable = _parseBoolDefaultTrue(json['is_purchasable']);
     if (json['attributes'] is List) {
       attributes = (json['attributes'] as List)
           .whereType<Map>()
@@ -407,6 +417,7 @@ class HomeProduct {
     data['hexcode_image'] = hexcodeImage;
     data['pack_size'] = packSize;
     data['attribute_id'] = attributeId;
+    data['is_purchasable'] = isPurchasable;
     data['attributes'] = attributes.map((v) => v.toJson()).toList();
     return data;
   }
@@ -498,6 +509,7 @@ class HomeCompany {
   String? city;
   String? state;
   num? minordervalue;
+  bool isPurchasable = true;
 
   HomeCompany({
     this.id,
@@ -506,6 +518,7 @@ class HomeCompany {
     this.city,
     this.state,
     this.minordervalue,
+    this.isPurchasable = true,
   });
 
   HomeCompany.fromJson(Map<String, dynamic> json) {
@@ -515,6 +528,7 @@ class HomeCompany {
     city = json['city'];
     state = json['state'];
     minordervalue = num.tryParse('${json['minordervalue'] ?? ''}');
+    isPurchasable = HomeProduct._parseBoolDefaultTrue(json['is_purchasable']);
   }
 
   Map<String, dynamic> toJson() {
@@ -525,6 +539,7 @@ class HomeCompany {
       'city': city,
       'state': state,
       'minordervalue': minordervalue,
+      'is_purchasable': isPurchasable,
     };
   }
 }
@@ -535,8 +550,16 @@ class HomeSubcategory {
   String? name;
   String? image;
   int? maincategoryId;
+  List<String>? productImages;
 
-  HomeSubcategory({this.id, this.scid, this.name, this.image, this.maincategoryId});
+  HomeSubcategory({
+    this.id,
+    this.scid,
+    this.name,
+    this.image,
+    this.maincategoryId,
+    this.productImages,
+  });
 
   HomeSubcategory.fromJson(Map<String, dynamic> json) {
     id = json['id'];
@@ -544,6 +567,12 @@ class HomeSubcategory {
     name = json['name'];
     image = json['image'];
     maincategoryId = json['maincategory_id'];
+    if (json['product_images'] is List) {
+      productImages = (json['product_images'] as List)
+          .map((e) => e?.toString().trim() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
   }
 
   Map<String, dynamic> toJson() {
@@ -553,6 +582,7 @@ class HomeSubcategory {
       'name': name,
       'image': image,
       'maincategory_id': maincategoryId,
+      if (productImages != null) 'product_images': productImages,
     };
   }
 }

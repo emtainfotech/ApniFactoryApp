@@ -8,6 +8,7 @@ import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/res/widgets/global_cart_container.dart';
 import 'package:apni_factory/res/widgets/storefront_widgets.dart';
+import 'package:apni_factory/res/widgets/swiggy_home_widgets.dart';
 import 'package:apni_factory/screens/product_category_page_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -94,11 +95,24 @@ class _BrandPageScreenState extends State<BrandPageScreen> {
             }
           }
 
+          final String selectedBrandNameLower =
+              (selectedBrand?.name ?? '').trim().toLowerCase();
+          bool matchesSelectedBrand(HomeProduct p) {
+            if (_selectedBrandId == 0) return true;
+            if (p.brandId == _selectedBrandId) return true;
+            if (selectedBrandNameLower.isNotEmpty &&
+                (p.brandName ?? '').trim().toLowerCase() ==
+                    selectedBrandNameLower) {
+              return true;
+            }
+            return false;
+          }
+
           final Set<int> brandCategoryIds = _selectedBrandId == 0
               ? categories.map((c) => c.id ?? 0).toSet()
               : allProducts
                   .where((p) =>
-                      p.brandId == _selectedBrandId && (p.categoryId ?? 0) > 0)
+                      matchesSelectedBrand(p) && (p.categoryId ?? 0) > 0)
                   .map((p) => p.categoryId!)
                   .toSet();
           if (selectedBrand != null) {
@@ -150,6 +164,7 @@ class _BrandPageScreenState extends State<BrandPageScreen> {
                               StorefrontSearchResults(
                                 searchModel: provider.searchModel!,
                                 height: height,
+                                onResultTap: provider.clearSearch,
                               )
                             else ...[
                               _buildStoreHeroCard(
@@ -160,6 +175,41 @@ class _BrandPageScreenState extends State<BrandPageScreen> {
                                 categoryCount: categories.length,
                                 productCount: allProducts.length,
                               ),
+                              if (!(data?.isPurchasable ??
+                                  data?.company?.isPurchasable ??
+                                  true))
+                                Container(
+                                  margin:
+                                      const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                        color: const Color(0xFFFCD34D)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.visibility_outlined,
+                                        size: 18,
+                                        color: Color(0xFF92400E),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Currently Unavailable for Purchase — Products are displayed in Seller Demo / Preview mode only.',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF92400E),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               _buildBrandsStrip(
                                 context,
                                 companyName,
@@ -574,15 +624,37 @@ class _BrandPageScreenState extends State<BrandPageScreen> {
               itemBuilder: (context, index) {
                 final cat = categories[index];
                 final int catId = cat.id ?? 0;
-                final int productCount = allProducts.where((p) {
-                  final bool brandMatch =
-                      _selectedBrandId == 0 || p.brandId == _selectedBrandId;
+                final String selectedLower =
+                    (selectedBrandName ?? '').trim().toLowerCase();
+                final matchingProds = allProducts.where((p) {
+                  final bool brandMatch = _selectedBrandId == 0 ||
+                      p.brandId == _selectedBrandId ||
+                      (selectedLower.isNotEmpty &&
+                          (p.brandName ?? '').trim().toLowerCase() ==
+                              selectedLower);
                   return brandMatch && p.categoryId == catId;
-                }).length;
+                }).toList();
+                final int productCount = matchingProds.length;
+
+                // Strictly scoped to THIS company/brand + THIS category only (1->1, 2->2, 3+->3, 0->admin default)
+                final List<String> matchingUrls = matchingProds
+                    .map((p) => (p.image ?? '').trim())
+                    .where((u) => u.isNotEmpty)
+                    .toSet()
+                    .take(3)
+                    .toList();
+                final List<String> cardProductImgs = _selectedBrandId > 0
+                    ? matchingUrls
+                    : (matchingUrls.isNotEmpty
+                        ? matchingUrls
+                        : (cat.productImages ?? const <String>[])
+                            .take(3)
+                            .toList());
 
                 return _buildCategoryCard(
                   context: context,
                   category: cat,
+                  productImages: cardProductImgs,
                   productCount: productCount,
                   onTap: () {
                     Navigator.push(
@@ -608,6 +680,7 @@ class _BrandPageScreenState extends State<BrandPageScreen> {
   Widget _buildCategoryCard({
     required BuildContext context,
     required BrandCategory category,
+    required List<String> productImages,
     required int productCount,
     required VoidCallback onTap,
   }) {
@@ -636,16 +709,14 @@ class _BrandPageScreenState extends State<BrandPageScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: double.infinity,
-                    color: const Color(0xFFF9FAFB),
-                    child: AppNetworkImage(
-                      imageUrl: AppAssetImage.buildStorageImageUrl(img),
-                      fit: BoxFit.cover,
-                      fallbackIcon: Icons.category_outlined,
-                    ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) =>
+                      CategoryProductCollagePoster(
+                    productImages: productImages,
+                    fallbackImage: img,
+                    width: constraints.maxWidth,
+                    height: constraints.maxHeight,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
               ),

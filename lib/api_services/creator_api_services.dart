@@ -1598,6 +1598,12 @@ class CreatorApiServices {
         return null;
       }
     } on DioException catch (error) {
+      if (error.response?.statusCode == 422 && error.response?.data != null) {
+        final dynamic errBody = _decodeBody(error.response!.data);
+        if (errBody is Map<String, dynamic>) {
+          return OrderModel.fromJson(errBody);
+        }
+      }
       return await HandleDio.handleDioError(error: error, context: context);
     }
   }
@@ -1826,12 +1832,23 @@ _log("message");
   static Future<GstVerificationModel?> gstVerificationDetails(
     BuildContext context, {
     required String gstNumber,
+    bool saveForCustomer = true,
+    bool requireGstin = true,
   }) async {
     final Dio dio = ApiClient.instance.dio;
+    final String userId = await SharedPref.getUserLoginId();
+    final String cleanGst = gstNumber.trim().toUpperCase();
 
-    FormData formData = FormData.fromMap({
-      "gst": gstNumber,
-    });
+    final Map<String, dynamic> payload = {
+      "gst": cleanGst,
+      "gst_number": cleanGst,
+      if (requireGstin) "require_gstin": "1",
+      if (saveForCustomer && userId.isNotEmpty) ...{
+        "customer_id": userId,
+        "userid": userId,
+      },
+    };
+    FormData formData = FormData.fromMap(payload);
     try {
       Response response =
           await dio.post(ApiEndPoint.gstVerificationApi, data: formData);
@@ -1840,7 +1857,7 @@ _log("message");
 
       var data = _decodeBody(response.data);
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 && data is Map<String, dynamic>) {
         GstVerificationModel gstVerificationModel =
             GstVerificationModel.fromJson(data);
         _log(gstVerificationModel.toString());
@@ -1849,6 +1866,12 @@ _log("message");
         return null;
       }
     } on DioException catch (error) {
+      if (error.response?.data != null) {
+        final dynamic errBody = _decodeBody(error.response!.data);
+        if (errBody is Map<String, dynamic>) {
+          return GstVerificationModel.fromJson(errBody);
+        }
+      }
       return await HandleDio.handleDioError(error: error, context: context);
     }
   }
@@ -1881,6 +1904,55 @@ _log("message");
         'statusCode': response.statusCode,
         'message': (body is Map ? body['message']?.toString() : null) ??
             'Unable to load fulfilment tracking.',
+      };
+    } on DioException catch (error) {
+      final apiError = ApiClient.mapError(error);
+      return {
+        'ok': false,
+        'statusCode': apiError.statusCode,
+        'message': apiError.message,
+      };
+    }
+  }
+
+  /// Buyer acknowledges delivery from Order History or Order Tracking, marking status Successfully Delivered.
+  static Future<Map<String, dynamic>> acknowledgeOrderDelivery({
+    required int orderId,
+    required String orderno,
+    int? customerId,
+    String? notes,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await ApiClient.instance.dio.post(
+        ApiEndPoint.acknowledgeOrderApi,
+        data: {
+          if (orderId > 0) 'order_id': orderId,
+          if (orderno.trim().isNotEmpty) 'orderno': orderno.trim(),
+          if (customerId != null && customerId > 0) 'customer_id': customerId,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        },
+        cancelToken: cancelToken,
+      );
+      final dynamic body =
+          response.data is String ? json.decode(response.data) : response.data;
+      if (body is Map<String, dynamic> && body['status'] == true) {
+        return {
+          'ok': true,
+          'statusCode': response.statusCode,
+          'message': body['msg']?.toString() ??
+              body['message']?.toString() ??
+              'Order acknowledged and marked Successfully Delivered.',
+          'data': body['data'],
+        };
+      }
+      return {
+        'ok': false,
+        'statusCode': response.statusCode,
+        'message': (body is Map
+                ? (body['msg']?.toString() ?? body['message']?.toString())
+                : null) ??
+            'Could not acknowledge order delivery.',
       };
     } on DioException catch (error) {
       final apiError = ApiClient.mapError(error);

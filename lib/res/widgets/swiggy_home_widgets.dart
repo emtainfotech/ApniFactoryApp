@@ -129,6 +129,7 @@ Future<void> showHomeProductSizePicker(
     selectedAttributeId: selectedAttributeId ?? product.attributeId,
     options: options,
     isHomeScreen: true,
+    isPurchasable: product.isPurchasable,
     onVisitFactory: () => openCompanyStoreFromProduct(context, product),
     onOptionSelected: (opt) {
       if (onVariantSelected == null) return;
@@ -425,21 +426,31 @@ class SwiggyTopOfferCompanyCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFB7185), Color(0xFFEA580C)],
-                          ),
+                          gradient: company.isPurchasable
+                              ? const LinearGradient(
+                                  colors: [Color(0xFFFB7185), Color(0xFFE11D48)],
+                                )
+                              : const LinearGradient(
+                                  colors: [Color(0xFFD97706), Color(0xFFB45309)],
+                                ),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.verified_rounded,
-                                size: 10, color: Colors.white),
+                            Icon(
+                                company.isPurchasable
+                                    ? Icons.verified_rounded
+                                    : Icons.visibility_outlined,
+                                size: 10,
+                                color: Colors.white),
                             const SizedBox(width: 3),
                             Text(
-                              'FACTORY',
+                              company.isPurchasable
+                                  ? 'FACTORY'
+                                  : 'DEMO • UNAVAILABLE',
                               style: GoogleFonts.poppins(
-                                fontSize: 8.5,
+                                fontSize: 8,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
                                 letterSpacing: 0.3,
@@ -666,12 +677,46 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      // In-Cart ADDED Badge Top Left
+                      // In-Cart ADDED / Unavailable Badge Top Left
                       Positioned(
                         top: 6,
                         left: 6,
                         child: Builder(
                           builder: (context) {
+                            if (!product.isPurchasable) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFD97706),
+                                  borderRadius: BorderRadius.circular(6),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.2),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.block_rounded,
+                                        color: Colors.white, size: 10),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      "CURRENTLY UNAVAILABLE",
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                        letterSpacing: 0.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
                             final int cQty =
                                 cartProv.getProductCartQty(product.id ?? 0);
                             if (cQty <= 0) return const SizedBox.shrink();
@@ -996,6 +1041,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                           productId: product.id ?? 0,
                           brandId: product.brandId?.toString() ?? '1',
                           attributeId: effectiveAttrId?.toString(),
+                          isPurchasable: product.isPurchasable,
                           onAddTap: () => showHomeProductSizePicker(
                             context,
                             product: product,
@@ -1171,6 +1217,26 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                       left: 6,
                       child: Builder(
                         builder: (context) {
+                          if (!product.isPurchasable) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(6),
+                                border:
+                                    Border.all(color: const Color(0xFFFCD34D)),
+                              ),
+                              child: Text(
+                                'CURRENTLY UNAVAILABLE',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 7.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF92400E),
+                                ),
+                              ),
+                            );
+                          }
                           final int cQty =
                               cartProv.getProductCartQty(product.id ?? 0);
                           if (cQty > 0) {
@@ -1381,6 +1447,7 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
                         brandId: product.brandId?.toString() ?? '1',
                         attributeId: effectiveAttrId?.toString(),
                         isCompact: true,
+                        isPurchasable: product.isPurchasable,
                         onAddTap: () => showHomeProductSizePicker(
                           context,
                           product: product,
@@ -1395,6 +1462,158 @@ class SwiggyTopOfferProductCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Blinkit-style subcategory poster showing strictly category-specific products
+/// (1, 2 close together, or 3 grouped), falling back to the admin category image when none exist.
+class CategoryProductCollagePoster extends StatelessWidget {
+  final List<String> productImages;
+  final String? fallbackImage;
+  final double width;
+  final double height;
+  final BorderRadius? borderRadius;
+
+  const CategoryProductCollagePoster({
+    super.key,
+    required this.productImages,
+    this.fallbackImage,
+    this.width = 96,
+    this.height = 82,
+    this.borderRadius,
+  });
+
+  static bool _isDefaultPlaceholder(String path) {
+    final String lower = path.trim().toLowerCase();
+    return lower.isEmpty ||
+        lower == 'default.png' ||
+        lower == 'default.jpg' ||
+        lower == 'null' ||
+        lower == 'na' ||
+        lower.endsWith('/default.png') ||
+        lower.endsWith('/default.jpg');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<String> validProductImgs = productImages
+        .map((e) => e.trim())
+        .where((e) => !_isDefaultPlaceholder(e))
+        .toSet()
+        .take(3)
+        .toList();
+
+    final String cleanFallback = (fallbackImage ?? '').trim();
+    final bool hasFallback = !_isDefaultPlaceholder(cleanFallback);
+
+    final BorderRadius effectiveRadius =
+        borderRadius ?? BorderRadius.circular(14);
+
+    Widget buildFloatingProduct(String url, double w, double h) {
+      return SizedBox(
+        width: w,
+        height: h,
+        child: AppNetworkImage(
+          imageUrl: url,
+          width: w,
+          height: h,
+          fit: BoxFit.contain,
+          fallbackIcon: Icons.category_outlined,
+        ),
+      );
+    }
+
+    Widget content;
+    if (validProductImgs.length >= 3) {
+      final double sideW = width * 0.45;
+      final double sideH = height * 0.78;
+      final double centerW = width * 0.55;
+      final double centerH = height * 0.88;
+
+      content = Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: width * 0.04,
+            bottom: height * 0.05,
+            child: buildFloatingProduct(validProductImgs[0], sideW, sideH),
+          ),
+          Positioned(
+            right: width * 0.04,
+            bottom: height * 0.05,
+            child: buildFloatingProduct(validProductImgs[1], sideW, sideH),
+          ),
+          Positioned(
+            bottom: height * 0.04,
+            child: buildFloatingProduct(validProductImgs[2], centerW, centerH),
+          ),
+        ],
+      );
+    } else if (validProductImgs.length == 2) {
+      // Blinkit-style close-set pair
+      final double leftW = width * 0.50;
+      final double leftH = height * 0.84;
+      final double rightW = width * 0.52;
+      final double rightH = height * 0.88;
+      content = Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            left: width * 0.09,
+            bottom: height * 0.05,
+            child: buildFloatingProduct(validProductImgs[0], leftW, leftH),
+          ),
+          Positioned(
+            right: width * 0.09,
+            bottom: height * 0.04,
+            child: buildFloatingProduct(validProductImgs[1], rightW, rightH),
+          ),
+        ],
+      );
+    } else if (validProductImgs.length == 1) {
+      // Single product in this category
+      content = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: buildFloatingProduct(
+            validProductImgs.first,
+            width * 0.78,
+            height * 0.88,
+          ),
+        ),
+      );
+    } else if (hasFallback) {
+      // Default image uploaded from Admin when category has 0 products
+      content = AppNetworkImage(
+        imageUrl: cleanFallback,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        fallbackIcon: Icons.category_outlined,
+      );
+    } else {
+      content = const Center(
+        child: Icon(
+          Icons.category_outlined,
+          color: Color(0xFFEA580C),
+          size: 28,
+        ),
+      );
+    }
+
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: const Color(0xFFECF3FB),
+        borderRadius: effectiveRadius,
+      ),
+      child: ClipRRect(
+        borderRadius: effectiveRadius,
+        child: content,
       ),
     );
   }

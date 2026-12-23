@@ -1,9 +1,10 @@
+import 'package:apni_factory/api_services/api_end_point.dart';
 import 'package:apni_factory/provider/brand_notification_screen_provider.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/textstyle.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:apni_factory/screens/brand_page_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -52,14 +53,22 @@ class _BrandNotificationScreenState extends State<BrandNotificationScreen> {
                     ),
                     SizedBox(
                       height: height / 5,
-                      width: height / 5,
-                      child: AppNetworkImage(
-                        imageUrl: provider.brandDetailModel?.data?.image,
-                        height: height / 5,
-                        width: height / 5,
-                        fit: BoxFit.cover,
-                        borderRadius: BorderRadius.circular(height / 60),
-                        fallbackIcon: Icons.branding_watermark_outlined,
+                      width: double.infinity,
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(height / 60),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: AppNetworkImage(
+                          imageUrl: provider.brandDetailModel?.data?.image,
+                          height: height / 5,
+                          width: height / 5,
+                          fit: BoxFit.contain,
+                          borderRadius: BorderRadius.circular(height / 60),
+                          fallbackIcon: Icons.branding_watermark_outlined,
+                        ),
                       ),
                     ),
                     SizedBox(
@@ -142,6 +151,52 @@ class _BrandNotificationScreenState extends State<BrandNotificationScreen> {
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
+                        const SizedBox(height: 16),
+                        Builder(builder: (_) {
+                          final origin = ApiEndPoint.baseUrl
+                              .replaceFirst(RegExp(r'/api/?$'), '');
+                          final targetUrl =
+                              '$origin/app?screen=branddetail&screenid=${widget.brandid}';
+                          return SelectableText(
+                            'Target URL: $targetUrl',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF2563EB),
+                              decoration: TextDecoration.underline,
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 18),
+                        if ((provider.brandDetailModel?.data?.companyId ?? 0) > 0)
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                final d = provider.brandDetailModel!.data!;
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => BrandPageScreen(
+                                      cmpid: d.companyId!,
+                                      cid: d.categoryId ?? 0,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.storefront_rounded, color: Colors.white),
+                              label: const Text(
+                                'Explore Brand Factory Products',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryColor,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     SizedBox(

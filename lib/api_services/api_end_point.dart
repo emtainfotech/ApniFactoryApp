@@ -48,6 +48,7 @@ class ApiEndPoint {
   static String get orderApi => '${baseUrl}order';
   static String get orderHistoryApi => '${baseUrl}orderhistory';
   static String get cancelOrderApi => '${baseUrl}order/cancel';
+  static String get acknowledgeOrderApi => '${baseUrl}order/acknowledge';
   static String get cancelReasonsApi => '${baseUrl}order/cancel-reasons';
   static String get getPagesApi => '${baseUrl}pages';
   static String get getCouponListApi => '${baseUrl}couponlist';

@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'package:apni_factory/api_services/creator_api_services.dart';
 import 'package:apni_factory/model/order_histort_model.dart';
 import 'package:apni_factory/model/order_window_models.dart';
 import 'package:apni_factory/provider/order_history_provider.dart';
+import 'package:apni_factory/shared_pref.dart';
 import 'package:apni_factory/res/asset_image.dart';
 import 'package:apni_factory/res/colors.dart';
 import 'package:apni_factory/res/widgets/app_network_image.dart';
@@ -28,6 +30,111 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       await Provider.of<OrderHistoryProvider>(context, listen: false)
           .orderHistory(context: context);
     });
+  }
+
+  Future<void> _showAcknowledgeDeliveryDialog(
+      BuildContext parentContext, Data order) async {
+    final notesController = TextEditingController();
+    bool isSubmitting = false;
+
+    await showDialog<void>(
+      context: parentContext,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: Row(
+            children: [
+              Icon(Icons.check_circle_outline_rounded,
+                  color: Colors.green.shade700),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Acknowledge Delivery',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Confirm that Order #${order.orderno ?? ''} has been delivered to you in good condition. Status will update to Successfully Delivered.',
+                style: GoogleFonts.poppins(
+                    fontSize: 12.5, color: const Color(0xFF374151)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: notesController,
+                enabled: !isSubmitting,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Delivery Note (Optional)',
+                  hintText: 'e.g., Received complete shipment',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green.shade700,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      setDialogState(() => isSubmitting = true);
+                      final rawUid = await SharedPref.getUserLoginId();
+                      final customerId = int.tryParse(rawUid);
+                      final res =
+                          await CreatorApiServices.acknowledgeOrderDelivery(
+                        orderId: order.id ?? 0,
+                        orderno: (order.orderno ?? '').toString(),
+                        customerId: customerId,
+                        notes: notesController.text,
+                      );
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+                      if (!parentContext.mounted) return;
+                      final ok = res['ok'] == true;
+                      ScaffoldMessenger.of(parentContext).showSnackBar(
+                        SnackBar(
+                          content: Text(res['message']?.toString() ??
+                              (ok
+                                  ? 'Order acknowledged and marked Successfully Delivered.'
+                                  : 'Unable to acknowledge delivery.')),
+                          backgroundColor: ok ? Colors.green : Colors.red,
+                        ),
+                      );
+                      if (ok && parentContext.mounted) {
+                        await Provider.of<OrderHistoryProvider>(
+                          parentContext,
+                          listen: false,
+                        ).orderHistory(context: parentContext);
+                      }
+                    },
+              child: isSubmitting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text('Confirm Delivery'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(notesController.dispose);
   }
 
   Color _statusBg(String raw) {
@@ -541,6 +648,30 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        if (order.resolvedCanAcknowledge)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () =>
+                                _showAcknowledgeDeliveryDialog(context, order),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: const Color(0xFF059669)),
+                              ),
+                              child: Text(
+                                'Acknowledge Delivery',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF047857),
+                                ),
+                              ),
+                            ),
+                          ),
                         if (cancelWindow.eligible)
                           InkWell(
                             borderRadius: BorderRadius.circular(10),

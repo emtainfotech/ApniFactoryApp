@@ -34,6 +34,7 @@ class BrandCompanyInfo {
   String? city;
   String? state;
   num? minordervalue;
+  bool isPurchasable = true;
 
   BrandCompanyInfo({
     this.id,
@@ -42,6 +43,7 @@ class BrandCompanyInfo {
     this.city,
     this.state,
     this.minordervalue,
+    this.isPurchasable = true,
   });
 
   BrandCompanyInfo.fromJson(Map<String, dynamic> json) {
@@ -51,6 +53,12 @@ class BrandCompanyInfo {
     city = json['city'];
     state = json['state'];
     minordervalue = num.tryParse('${json['minordervalue'] ?? ''}');
+    final rawP = json['is_purchasable'];
+    isPurchasable = rawP == null
+        ? true
+        : (rawP is bool
+            ? rawP
+            : !['0', 'false', 'no'].contains(rawP.toString().trim().toLowerCase()));
   }
 
   Map<String, dynamic> toJson() => {
@@ -60,6 +68,7 @@ class BrandCompanyInfo {
         'city': city,
         'state': state,
         'minordervalue': minordervalue,
+        'is_purchasable': isPurchasable,
       };
 }
 
@@ -68,14 +77,27 @@ class BrandCategory {
   String? name;
   String? image;
   int? maincategoryId;
+  List<String>? productImages;
 
-  BrandCategory({this.id, this.name, this.image, this.maincategoryId});
+  BrandCategory({
+    this.id,
+    this.name,
+    this.image,
+    this.maincategoryId,
+    this.productImages,
+  });
 
   BrandCategory.fromJson(Map<String, dynamic> json) {
     id = int.tryParse('${json['id'] ?? ''}');
     name = json['name'];
     image = json['image'];
     maincategoryId = int.tryParse('${json['maincategory_id'] ?? ''}');
+    if (json['product_images'] is List) {
+      productImages = (json['product_images'] as List)
+          .map((e) => e?.toString().trim() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -83,6 +105,7 @@ class BrandCategory {
         'name': name,
         'image': image,
         'maincategory_id': maincategoryId,
+        if (productImages != null) 'product_images': productImages,
       };
 }
 
@@ -93,6 +116,7 @@ class Data {
   List<HomeProduct>? products;
   BrandCompanyInfo? company;
   int? cmpid;
+  bool isPurchasable = true;
   String? bannerimage;
   String? companyname;
 
@@ -103,6 +127,7 @@ class Data {
     this.products,
     this.company,
     this.cmpid,
+    this.isPurchasable = true,
     this.bannerimage,
     this.companyname,
   });
@@ -136,6 +161,12 @@ class Data {
         ? BrandCompanyInfo.fromJson(json['company'])
         : null;
     cmpid = int.tryParse('${json['cmpid'] ?? ''}');
+    final rawP = json['is_purchasable'];
+    isPurchasable = rawP == null
+        ? (company?.isPurchasable ?? true)
+        : (rawP is bool
+            ? rawP
+            : !['0', 'false', 'no'].contains(rawP.toString().trim().toLowerCase()));
     bannerimage = json['bannerimage'];
     companyname = json['companyname'];
   }

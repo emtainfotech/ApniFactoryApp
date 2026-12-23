@@ -80,10 +80,21 @@ class _SpalshScreenState extends State<SpalshScreen> {
     }
 
     if (isLoggedIn) {
+      final qp = Uri.base.queryParameters;
+      final deepScreen = qp['screen']?.trim();
+      final deepScreenId = qp['screenid']?.trim();
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => AllScreen()),
       );
+      if (deepScreen != null && deepScreen.isNotEmpty && deepScreen != 'none') {
+        Future.delayed(const Duration(milliseconds: 350), () {
+          NotificationServices().handleNotificationNavigation({
+            'screen': deepScreen,
+            'screenid': deepScreenId ?? '',
+          });
+        });
+      }
     } else {
       Navigator.pushReplacement(
         context,

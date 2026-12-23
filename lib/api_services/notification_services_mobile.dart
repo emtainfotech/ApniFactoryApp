@@ -392,6 +392,7 @@ class NotificationServices {
           );
           break;
 
+        case 'brand':
         case 'branddetail':
           if (screenId != null && screenId.isNotEmpty) {
             navigatorKey.currentState?.push(

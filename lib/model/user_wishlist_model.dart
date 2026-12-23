@@ -43,6 +43,7 @@ class Data {
   String? category;
   String? company;
   String? brand;
+  bool isPurchasable = true;
   List<Attribute>? attribute;
 
   Data(
@@ -54,6 +55,7 @@ class Data {
       this.category,
       this.company,
       this.brand,
+      this.isPurchasable = true,
       this.attribute});
 
   Data.fromJson(Map<String, dynamic> json) {
@@ -65,6 +67,12 @@ class Data {
     category = json['category'];
     company = json['company'];
     brand = json['brand'];
+    final rawP = json['is_purchasable'];
+    isPurchasable = rawP == null
+        ? true
+        : (rawP is bool
+            ? rawP
+            : !['0', 'false', 'no'].contains(rawP.toString().trim().toLowerCase()));
     if (json['attribute'] != null) {
       attribute = <Attribute>[];
       json['attribute'].forEach((v) {
