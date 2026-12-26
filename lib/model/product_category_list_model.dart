@@ -88,15 +88,33 @@ class ProductSizeVariant {
   int? attributeId;
   String? packSize;
   int? packPcs;
+  String? sizeInch;
+  String? sizeMm;
+  String? variantSpec;
+  String? itemCode;
   num? price;
   num? oldPrice;
 
-  ProductSizeVariant({this.attributeId, this.packSize, this.packPcs, this.price, this.oldPrice});
+  ProductSizeVariant({
+    this.attributeId,
+    this.packSize,
+    this.packPcs,
+    this.sizeInch,
+    this.sizeMm,
+    this.variantSpec,
+    this.itemCode,
+    this.price,
+    this.oldPrice,
+  });
 
   ProductSizeVariant.fromJson(Map<String, dynamic> json) {
     attributeId = int.tryParse('${json['attribute_id'] ?? json['attributeid'] ?? ''}');
     packSize = json['pack_size']?.toString();
     packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
+    sizeInch = json['size_inch']?.toString();
+    sizeMm = json['size_mm']?.toString();
+    variantSpec = json['variant_spec']?.toString();
+    itemCode = json['item_code']?.toString();
     price = num.tryParse('${json['price'] ?? ''}');
     oldPrice = num.tryParse('${json['oldprice'] ?? ''}');
   }
@@ -106,6 +124,10 @@ class ProductSizeVariant {
       'attribute_id': attributeId,
       'pack_size': packSize,
       'pack_pcs': packPcs,
+      'size_inch': sizeInch,
+      'size_mm': sizeMm,
+      'variant_spec': variantSpec,
+      'item_code': itemCode,
       'price': price,
       'oldprice': oldPrice,
     };
@@ -118,6 +140,8 @@ class Product {
   num? price;
   int? cid;
   String? categoryname;
+  String? catalogueType;
+  bool supportsShades = true;
   int? pid;
   String? color;
   String? hexcode;
@@ -153,6 +177,13 @@ class Product {
     price = num.tryParse('${json['price'] ?? ''}');
     cid = json['cid'];
     categoryname = json['categoryname'];
+    catalogueType = json['catalogue_type']?.toString();
+    final rawShades = json['supports_shades'];
+    supportsShades = rawShades == null
+        ? (catalogueType == null || catalogueType == 'paints')
+        : (rawShades is bool
+            ? rawShades
+            : !['0', 'false', 'no'].contains(rawShades.toString().trim().toLowerCase()));
     pid = int.tryParse('${json['pid'] ?? json['id'] ?? json['product_id'] ?? ''}');
     color = json['color'];
     hexcode = json['hexcode'];

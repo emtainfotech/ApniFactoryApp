@@ -114,6 +114,8 @@ class ProductPackOption {
   final int? attributeId;
   final String packSize;
   final int? packPcs;
+  final String? variantSpec;
+  final String? itemCode;
   final num price;
   final num? oldPrice;
 
@@ -121,6 +123,8 @@ class ProductPackOption {
     this.attributeId,
     required this.packSize,
     this.packPcs,
+    this.variantSpec,
+    this.itemCode,
     required this.price,
     this.oldPrice,
   });
@@ -264,6 +268,8 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
           attributeId: aid,
           packSize: label,
           packPcs: a.quantity,
+          variantSpec: a.variantSpec,
+          itemCode: a.itemCode,
           price: a.price ?? 0,
           oldPrice: a.oldprice,
         ));

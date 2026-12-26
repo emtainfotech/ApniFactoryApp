@@ -276,6 +276,10 @@ class HomeProductSizeVariant {
   int? attributeId;
   String? packSize;
   int? packPcs;
+  String? sizeInch;
+  String? sizeMm;
+  String? variantSpec;
+  String? itemCode;
   num? price;
   num? oldPrice;
 
@@ -283,6 +287,10 @@ class HomeProductSizeVariant {
     this.attributeId,
     this.packSize,
     this.packPcs,
+    this.sizeInch,
+    this.sizeMm,
+    this.variantSpec,
+    this.itemCode,
     this.price,
     this.oldPrice,
   });
@@ -291,6 +299,10 @@ class HomeProductSizeVariant {
     attributeId = int.tryParse('${json['attribute_id'] ?? json['attributeid'] ?? ''}');
     packSize = json['pack_size']?.toString();
     packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
+    sizeInch = json['size_inch']?.toString();
+    sizeMm = json['size_mm']?.toString();
+    variantSpec = json['variant_spec']?.toString();
+    itemCode = json['item_code']?.toString();
     price = num.tryParse('${json['price'] ?? ''}');
     oldPrice = num.tryParse('${json['oldprice'] ?? ''}');
   }
@@ -300,6 +312,10 @@ class HomeProductSizeVariant {
       'attribute_id': attributeId,
       'pack_size': packSize,
       'pack_pcs': packPcs,
+      'size_inch': sizeInch,
+      'size_mm': sizeMm,
+      'variant_spec': variantSpec,
+      'item_code': itemCode,
       'price': price,
       'oldprice': oldPrice,
     };
@@ -328,6 +344,8 @@ class HomeProduct {
   String? packSize;
   int? packPcs;
   int? attributeId;
+  String? catalogueType;
+  bool supportsShades = true;
   bool isPurchasable = true;
   List<HomeProductSizeVariant> attributes = [];
 
@@ -386,6 +404,10 @@ class HomeProduct {
     packSize = json['pack_size'];
     packPcs = int.tryParse('${json['pack_pcs'] ?? json['pcs'] ?? ''}');
     attributeId = int.tryParse('${json['attribute_id'] ?? ''}');
+    catalogueType = json['catalogue_type']?.toString();
+    supportsShades = json['supports_shades'] == null
+        ? (catalogueType == null || catalogueType == 'paints')
+        : _parseBoolDefaultTrue(json['supports_shades']);
     isPurchasable = _parseBoolDefaultTrue(json['is_purchasable']);
     if (json['attributes'] is List) {
       attributes = (json['attributes'] as List)

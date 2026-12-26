@@ -517,7 +517,7 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Brand pill & Shade pill with Wrap to prevent overflow
+          // Brand pill & Shade/Spec pill with Wrap to prevent overflow
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -531,7 +531,12 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
                 child: Text(
-                  productData.title ?? "GENUINE FACTORY FORMULATION",
+                  (productData.catalogueLabel != null &&
+                          productData.catalogueLabel.toString().trim().isNotEmpty &&
+                          productData.catalogueType != null &&
+                          productData.catalogueType != 'paints')
+                      ? productData.catalogueLabel.toString().toUpperCase()
+                      : (productData.title ?? "GENUINE FACTORY FORMULATION"),
                   style: GoogleFonts.poppins(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -540,7 +545,9 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                   ),
                 ),
               ),
-              if (currentAttr?.color != null && currentAttr!.color!.isNotEmpty)
+              if (productData.supportsShades == true &&
+                  currentAttr?.color != null &&
+                  currentAttr!.color!.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
@@ -553,6 +560,24 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                       color: AppColors.secondaryColor,
+                    ),
+                  ),
+                ),
+              if (currentAttr?.variantSpec != null &&
+                  currentAttr!.variantSpec!.trim().isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFFED7AA)),
+                  ),
+                  child: Text(
+                    currentAttr.variantSpec!,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFFC2410C),
                     ),
                   ),
                 ),
@@ -746,7 +771,11 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Select Pack Size & Quantity",
+                (provider.productDetailModel?.data?.catalogueType == 'pipes_fittings')
+                    ? "Select Pipe Size & Std. Pkg."
+                    : (provider.productDetailModel?.data?.catalogueType == 'water_tanks')
+                        ? "Select Tank Capacity & Box Qty"
+                        : "Select Pack Size & Quantity",
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -825,8 +854,46 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                                 color: AppColors.secondaryColor,
                               ),
                             ),
+                            if ((attr.sizeInch?.toString().trim().isNotEmpty ?? false) ||
+                                (attr.sizeMm?.toString().trim().isNotEmpty ?? false) ||
+                                (attr.itemCode?.toString().trim().isNotEmpty ?? false))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 2,
+                                  children: [
+                                    if (attr.sizeMm?.toString().trim().isNotEmpty ?? false)
+                                      Text(
+                                        "${attr.sizeMm}",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    if (attr.variantSpec?.toString().trim().isNotEmpty ?? false)
+                                      Text(
+                                        "• ${attr.variantSpec}",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF7C3AED),
+                                        ),
+                                      ),
+                                    if (attr.itemCode?.toString().trim().isNotEmpty ?? false)
+                                      Text(
+                                        "Code: ${attr.itemCode}",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 10.5,
+                                          color: AppColors.lightText,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             Text(
-                              "Box Contains: ${attr.quantity?.toString() ?? "1"} pcs",
+                              "Std. Pkg: ${attr.quantity?.toString() ?? "1"} ${(attr.quantity == 1) ? 'pc' : 'pcs'}/ box",
                               style: GoogleFonts.poppins(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
@@ -1096,6 +1163,10 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
 
   // 6. Technical Specifications & Details
   Widget _buildTechnicalSpecsCard(BuildContext context, dynamic productData, dynamic currentAttr) {
+    final List specItems = (productData.specItems is List) ? productData.specItems : [];
+    final bool isNonPaint = productData.catalogueType != null && productData.catalogueType != 'paints';
+    final bool showSpecs = _isSpecsExpanded || (isNonPaint && specItems.isNotEmpty);
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       padding: const EdgeInsets.all(16),
@@ -1128,7 +1199,7 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                     const Icon(Icons.tune_rounded, size: 18, color: Color(0xFFEA580C)),
                     const SizedBox(width: 8),
                     Text(
-                      "Specifications & Details",
+                      isNonPaint ? "Technical Specifications & Catalogue Info" : "Specifications & Details",
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -1138,7 +1209,7 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                   ],
                 ),
                 Icon(
-                  _isSpecsExpanded
+                  showSpecs
                       ? Icons.keyboard_arrow_up_rounded
                       : Icons.keyboard_arrow_down_rounded,
                   color: AppColors.secondaryColor,
@@ -1146,15 +1217,24 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
               ],
             ),
           ),
-          if (_isSpecsExpanded) ...[
+          if (showSpecs) ...[
             const SizedBox(height: 12),
             const Divider(height: 1, color: Color(0xffF1F3F5)),
             const SizedBox(height: 10),
+            for (final item in specItems)
+              if (item.label != null && item.value != null)
+                _buildSpecRow(item.label.toString(), item.value.toString()),
+            if (currentAttr?.sizeInch != null && currentAttr!.sizeInch!.toString().trim().isNotEmpty)
+              _buildSpecRow("Selected Size (Inch)", currentAttr.sizeInch.toString()),
+            if (currentAttr?.sizeMm != null && currentAttr!.sizeMm!.toString().trim().isNotEmpty)
+              _buildSpecRow("Selected Size (mm)", currentAttr.sizeMm.toString()),
+            if (currentAttr?.itemCode != null && currentAttr!.itemCode!.toString().trim().isNotEmpty)
+              _buildSpecRow("Catalog Item Code", currentAttr.itemCode.toString()),
             _buildSpecRow("Brand Code", productData.brandId?.toString() ?? "OEM Direct"),
             _buildSpecRow("HSN Code", productData.hsncode?.toString() ?? "320890"),
             _buildSpecRow("Applicable GST", "${productData.tax ?? 18}%"),
-            _buildSpecRow("Packing Type", currentAttr?.boxpacking?.toString() ?? "Factory Standard"),
-            _buildSpecRow("Units per Box", "${currentAttr?.quantity?.toString() ?? 1} Units"),
+            _buildSpecRow("Packing / Size", currentAttr?.boxpacking?.toString() ?? "Factory Standard"),
+            _buildSpecRow("Std. Pkg. (Units/Box)", "${currentAttr?.quantity?.toString() ?? 1} pcs"),
           ],
         ],
       ),

@@ -25,6 +25,24 @@ class ProductDetailModel {
   }
 }
 
+class SpecItem {
+  String? key;
+  String? label;
+  String? value;
+
+  SpecItem({this.key, this.label, this.value});
+
+  SpecItem.fromJson(Map<String, dynamic> json) {
+    key = json['key']?.toString();
+    label = json['label']?.toString();
+    value = json['value']?.toString();
+  }
+
+  Map<String, dynamic> toJson() {
+    return {'key': key, 'label': label, 'value': value};
+  }
+}
+
 class Data {
   int? id;
   int? productId;
@@ -44,6 +62,12 @@ class Data {
   int? userId;
   String? hsncode;
   num? tax;
+  String? catalogueType;
+  String? catalogueLabel;
+  bool supportsShades = true;
+  String? sizeColumnLabel;
+  String? pcsColumnLabel;
+  List<SpecItem>? specItems;
   List<Attributes>? attributes;
   Sellerdetail? sellerdetail;
   List<Reviewlist>? reviewlist;
@@ -101,6 +125,22 @@ class Data {
     userId = json['user_id'];
     hsncode = json['hsncode'];
     tax = json['tax'];
+    catalogueType = json['catalogue_type']?.toString();
+    catalogueLabel = json['catalogue_label']?.toString();
+    final rawShades = json['supports_shades'];
+    supportsShades = rawShades == null
+        ? (catalogueType == null || catalogueType == 'paints')
+        : (rawShades is bool
+            ? rawShades
+            : !['0', 'false', 'no'].contains(rawShades.toString().trim().toLowerCase()));
+    sizeColumnLabel = json['size_column_label']?.toString();
+    pcsColumnLabel = json['pcs_column_label']?.toString();
+    if (json['spec_items'] is List) {
+      specItems = (json['spec_items'] as List)
+          .whereType<Map>()
+          .map((e) => SpecItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
     if (json['attributes'] != null) {
       attributes = <Attributes>[];
       json['attributes'].forEach((v) {
@@ -178,6 +218,10 @@ class Attributes {
   num? price;
   num? oldprice;
   int? attributeid;
+  String? sizeInch;
+  String? sizeMm;
+  String? variantSpec;
+  String? itemCode;
 
   Attributes(
       {this.color,
@@ -185,7 +229,11 @@ class Attributes {
       this.quantity,
       this.price,
       this.oldprice,
-      this.attributeid});
+      this.attributeid,
+      this.sizeInch,
+      this.sizeMm,
+      this.variantSpec,
+      this.itemCode});
 
   Attributes.fromJson(Map<String, dynamic> json) {
     color = json['color']?.toString();
@@ -194,6 +242,10 @@ class Attributes {
     price = num.tryParse(json['price']?.toString() ?? '');
     oldprice = num.tryParse(json['oldprice']?.toString() ?? '');
     attributeid = int.tryParse(json['attributeid']?.toString() ?? json['attribute_id']?.toString() ?? '');
+    sizeInch = json['size_inch']?.toString();
+    sizeMm = json['size_mm']?.toString();
+    variantSpec = json['variant_spec']?.toString();
+    itemCode = json['item_code']?.toString();
   }
 
   Map<String, dynamic> toJson() {
@@ -204,6 +256,10 @@ class Attributes {
     data['price'] = this.price;
     data['oldprice'] = this.oldprice;
     data['attributeid'] = this.attributeid;
+    data['size_inch'] = this.sizeInch;
+    data['size_mm'] = this.sizeMm;
+    data['variant_spec'] = this.variantSpec;
+    data['item_code'] = this.itemCode;
     return data;
   }
 }
