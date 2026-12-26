@@ -907,7 +907,7 @@ class _CartScreenState extends State<CartScreen> {
                         border: Border.all(color: const Color(0xFFFFEDD5)),
                       ),
                       child: Text(
-                        attribute.boxPacking,
+                        formatPipeSizeDisplay(attribute.boxPacking),
                         style: GoogleFonts.poppins(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,

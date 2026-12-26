@@ -29,9 +29,73 @@ String stripParenthesizedColor(String rawName, [String? rawColor]) {
   return name;
 }
 
+/// Formats bracketed pipe sizes like "8 (200)" or "1/2\" (15 mm)" into "8 inch / 200 mm".
+String formatPipeSizeDisplay(String raw, {String? sizeInch, String? sizeMm}) {
+  final String clean = raw.trim();
+  final String inchStr = (sizeInch ?? '').trim();
+  final String mmStr = (sizeMm ?? '').trim();
+
+  if (clean.isEmpty && (inchStr.isNotEmpty || mmStr.isNotEmpty)) {
+    if (inchStr.isNotEmpty && mmStr.isNotEmpty) {
+      final String normInch = inchStr.toLowerCase().contains('inch')
+          ? inchStr
+          : '${inchStr.replaceAll(RegExp(r'"$'), '').trim()} inch';
+      final String normMm = mmStr.toLowerCase().contains('mm') ? mmStr : '$mmStr mm';
+      return '$normInch / $normMm';
+    }
+    return inchStr.isNotEmpty ? inchStr : mmStr;
+  }
+  if (clean.isEmpty) return '';
+
+  // Already slash-separated inch / mm
+  final slashMatch = RegExp(
+    r'^([0-9]+(?:\s+[0-9]+\/[0-9]+|\/[0-9]+|\.[0-9]+)?(?:\s*x\s*[0-9]+(?:\s+[0-9]+\/[0-9]+|\/[0-9]+|\.[0-9]+)?)?)\s*(?:"|inch(?:es)?|in)?\s*\/\s*([0-9]+(?:\.[0-9]+)?(?:\s*x\s*[0-9]+(?:\.[0-9]+)?)?)\s*mm\b(.*)$',
+    caseSensitive: false,
+  ).firstMatch(clean);
+  if (slashMatch != null) {
+    final String i = (slashMatch.group(1) ?? '').trim();
+    final String m = (slashMatch.group(2) ?? '').replaceAll(RegExp(r'\s*x\s*', caseSensitive: false), 'x').trim();
+    final String tail = (slashMatch.group(3) ?? '').trim();
+    final String base = '$i inch / $m mm';
+    return tail.isNotEmpty ? '$base $tail' : base;
+  }
+
+  // Explicit bracketed mm e.g. `1/2" (15 mm)`, `4" (SWR/Eco) (110 mm)`
+  final explicitMatch = RegExp(
+    r'^([0-9]+(?:\s+[0-9]+\/[0-9]+|\/[0-9]+|\.[0-9]+)?(?:\s*x\s*[0-9]+(?:\s+[0-9]+\/[0-9]+|\/[0-9]+|\.[0-9]+)?)?)\s*(?:"|inch(?:es)?|in)?(?:\s*\(([^)]+)\))?\s*\(\s*([0-9]+(?:\.[0-9]+)?(?:\s*x\s*[0-9]+(?:\.[0-9]+)?)?)\s*mm\s*\)(.*)$',
+    caseSensitive: false,
+  ).firstMatch(clean);
+  if (explicitMatch != null) {
+    final String i = (explicitMatch.group(1) ?? '').trim();
+    final String tag = (explicitMatch.group(2) ?? '').trim();
+    final String m = (explicitMatch.group(3) ?? '').replaceAll(RegExp(r'\s*x\s*', caseSensitive: false), 'x').trim();
+    final String tail = (explicitMatch.group(4) ?? '').trim();
+    String base = '$i inch / $m mm';
+    if (tag.isNotEmpty) base += ' ($tag)';
+    return tail.isNotEmpty ? '$base $tail' : base;
+  }
+
+  // Bare numeric bracketed mm e.g. `8 (200)`, `6 (160)`, `4 (110)`
+  final bareMatch = RegExp(
+    r'^([0-9]+(?:\s+[0-9]+\/[0-9]+|\/[0-9]+|\.[0-9]+)?)\s*(?:"|inch(?:es)?|in)?\s*\(\s*([0-9]{2,3}(?:\.[0-9]+)?)\s*\)(.*)$',
+    caseSensitive: false,
+  ).firstMatch(clean);
+  if (bareMatch != null) {
+    final double mmNum = double.tryParse(bareMatch.group(2) ?? '') ?? 0;
+    if (mmNum >= 10 && mmNum <= 1000) {
+      final String i = (bareMatch.group(1) ?? '').trim();
+      final String tail = (bareMatch.group(3) ?? '').trim();
+      final String base = '$i inch / ${bareMatch.group(2)} mm';
+      return tail.isNotEmpty ? '$base $tail' : base;
+    }
+  }
+
+  return clean;
+}
+
 /// Formats a pack size label with its BoxPacking piece count cleanly (e.g. "900 ML BASES • 6 Pcs").
 String formatPackSizeWithPcs(String packSize, int? packPcs) {
-  final String cleanSize = packSize.trim();
+  final String cleanSize = formatPipeSizeDisplay(packSize);
   final int pcs = packPcs ?? 0;
   if (cleanSize.isEmpty) {
     return pcs > 0 ? '$pcs ${pcs == 1 ? 'Pc' : 'Pcs'}' : '';
@@ -105,7 +169,7 @@ String formatBoxPcsSubtitle(int? packPcs) {
   final String boxPcsText = formatBoxPcsSubtitle(resolvedPcs);
   return (
     priceText: priceText,
-    packSizeText: resolvedSize,
+    packSizeText: formatPipeSizeDisplay(resolvedSize),
     boxPcsText: boxPcsText,
   );
 }
@@ -260,7 +324,11 @@ class _ProductSizePickerContentState extends State<_ProductSizePickerContent> {
         final int aid = a.attributeid ?? 0;
         if (aid <= 0 || seenIds.contains(aid)) continue;
         seenIds.add(aid);
-        final String box = (a.boxpacking ?? '').trim();
+        final String box = formatPipeSizeDisplay(
+          (a.boxpacking ?? '').trim(),
+          sizeInch: a.sizeInch,
+          sizeMm: a.sizeMm,
+        );
         final String label = box.isNotEmpty
             ? box
             : ((a.quantity ?? 0) > 0 ? '${a.quantity} Pcs' : 'Standard Pack');

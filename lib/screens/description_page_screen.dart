@@ -6,6 +6,7 @@ import 'package:apni_factory/res/widgets/app_network_image.dart';
 import 'package:apni_factory/res/widgets/circular_progress_indicator_widget.dart';
 import 'package:apni_factory/res/widgets/frequently_brought_together_widget.dart';
 import 'package:apni_factory/res/widgets/global_cart_container.dart';
+import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
 import 'package:apni_factory/screens/brand_page_screen.dart';
 import 'package:apni_factory/res/widgets/rating_review_widget.dart';
 import 'package:apni_factory/utils.dart';
@@ -841,64 +842,66 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              attr.boxpacking?.toString() ?? "Standard Pack",
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.secondaryColor,
-                              ),
-                            ),
-                            if ((attr.sizeInch?.toString().trim().isNotEmpty ?? false) ||
-                                (attr.sizeMm?.toString().trim().isNotEmpty ?? false) ||
-                                (attr.itemCode?.toString().trim().isNotEmpty ?? false))
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Wrap(
-                                  spacing: 6,
-                                  runSpacing: 2,
-                                  children: [
-                                    if (attr.sizeMm?.toString().trim().isNotEmpty ?? false)
-                                      Text(
-                                        "${attr.sizeMm}",
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF2563EB),
-                                        ),
-                                      ),
-                                    if (attr.variantSpec?.toString().trim().isNotEmpty ?? false)
-                                      Text(
-                                        "• ${attr.variantSpec}",
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF7C3AED),
-                                        ),
-                                      ),
-                                    if (attr.itemCode?.toString().trim().isNotEmpty ?? false)
-                                      Text(
-                                        "Code: ${attr.itemCode}",
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 10.5,
-                                          color: AppColors.lightText,
-                                        ),
-                                      ),
-                                  ],
+                        child: Builder(
+                          builder: (_) {
+                            final String displayPackLabel = formatPipeSizeDisplay(
+                              attr.boxpacking?.toString() ?? '',
+                              sizeInch: attr.sizeInch?.toString(),
+                              sizeMm: attr.sizeMm?.toString(),
+                            );
+                            final bool alreadyShowsSlashMm = displayPackLabel.contains('/') &&
+                                displayPackLabel.toLowerCase().contains('mm');
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  displayPackLabel.isNotEmpty ? displayPackLabel : "Standard Pack",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.secondaryColor,
+                                  ),
                                 ),
-                              ),
-                            Text(
-                              "Std. Pkg: ${attr.quantity?.toString() ?? "1"} ${(attr.quantity == 1) ? 'pc' : 'pcs'}/ box",
-                              style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.lightText,
-                              ),
-                            ),
-                          ],
+                                if ((!alreadyShowsSlashMm && (attr.sizeMm?.toString().trim().isNotEmpty ?? false)) ||
+                                    (attr.variantSpec?.toString().trim().isNotEmpty ?? false))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 2,
+                                      children: [
+                                        if (!alreadyShowsSlashMm && (attr.sizeMm?.toString().trim().isNotEmpty ?? false))
+                                          Text(
+                                            "${attr.sizeMm}",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF2563EB),
+                                            ),
+                                          ),
+                                        if (attr.variantSpec?.toString().trim().isNotEmpty ?? false)
+                                          Text(
+                                            "${attr.variantSpec}",
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF7C3AED),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                Text(
+                                  "Std. Pkg: ${attr.quantity?.toString() ?? "1"} ${(attr.quantity == 1) ? 'pc' : 'pcs'}/ box",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.lightText,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                       Column(
@@ -1222,16 +1225,23 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
             for (final item in specItems)
               if (item.label != null && item.value != null)
                 _buildSpecRow(item.label.toString(), item.value.toString()),
-            if (currentAttr?.sizeInch != null && currentAttr!.sizeInch!.toString().trim().isNotEmpty)
-              _buildSpecRow("Selected Size (Inch)", currentAttr.sizeInch.toString()),
-            if (currentAttr?.sizeMm != null && currentAttr!.sizeMm!.toString().trim().isNotEmpty)
-              _buildSpecRow("Selected Size (mm)", currentAttr.sizeMm.toString()),
-            if (currentAttr?.itemCode != null && currentAttr!.itemCode!.toString().trim().isNotEmpty)
-              _buildSpecRow("Catalog Item Code", currentAttr.itemCode.toString()),
             _buildSpecRow("Brand Code", productData.brandId?.toString() ?? "OEM Direct"),
             _buildSpecRow("HSN Code", productData.hsncode?.toString() ?? "320890"),
             _buildSpecRow("Applicable GST", "${productData.tax ?? 18}%"),
-            _buildSpecRow("Packing / Size", currentAttr?.boxpacking?.toString() ?? "Factory Standard"),
+            _buildSpecRow(
+              "Packing / Size",
+              formatPipeSizeDisplay(
+                currentAttr?.boxpacking?.toString() ?? '',
+                sizeInch: currentAttr?.sizeInch?.toString(),
+                sizeMm: currentAttr?.sizeMm?.toString(),
+              ).isNotEmpty
+                  ? formatPipeSizeDisplay(
+                      currentAttr?.boxpacking?.toString() ?? '',
+                      sizeInch: currentAttr?.sizeInch?.toString(),
+                      sizeMm: currentAttr?.sizeMm?.toString(),
+                    )
+                  : "Factory Standard",
+            ),
             _buildSpecRow("Std. Pkg. (Units/Box)", "${currentAttr?.quantity?.toString() ?? 1} pcs"),
           ],
         ],
