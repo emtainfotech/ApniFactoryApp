@@ -773,9 +773,7 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
               Text(
                 (provider.productDetailModel?.data?.catalogueType == 'pipes_fittings')
                     ? "Select Pipe Size & Std. Pkg."
-                    : (provider.productDetailModel?.data?.catalogueType == 'water_tanks')
-                        ? "Select Tank Capacity & Box Qty"
-                        : "Select Pack Size & Quantity",
+                    : "Select Pack Size & Quantity",
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
