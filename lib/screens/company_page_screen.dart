@@ -326,13 +326,20 @@ class _CompanyPageScreenState extends State<CompanyPageScreen> {
                   border: Border.all(color: const Color(0xFFFED7AA)),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: (company.photo != null && company.photo!.trim().isNotEmpty)
-                    ? AppNetworkImage(
-                        imageUrl: company.photo,
-                        width: 74,
-                        height: 74,
-                        fit: BoxFit.cover,
-                        fallbackIcon: Icons.factory_outlined,
+                child: (AppAssetImage.buildStorageImageUrl(company.logo).isNotEmpty ||
+                        AppAssetImage.buildStorageImageUrl(company.photo).isNotEmpty)
+                    ? Container(
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(4),
+                        child: AppNetworkImage(
+                          imageUrl: AppAssetImage.buildStorageImageUrl(company.logo).isNotEmpty
+                              ? company.logo
+                              : company.photo,
+                          width: 74,
+                          height: 74,
+                          fit: BoxFit.contain,
+                          fallbackIcon: Icons.factory_outlined,
+                        ),
                       )
                     : const Icon(
                         Icons.factory_outlined,

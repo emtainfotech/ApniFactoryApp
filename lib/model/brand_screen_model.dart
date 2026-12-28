@@ -31,6 +31,7 @@ class BrandCompanyInfo {
   int? id;
   String? name;
   String? photo;
+  String? logo;
   String? city;
   String? state;
   num? minordervalue;
@@ -40,6 +41,7 @@ class BrandCompanyInfo {
     this.id,
     this.name,
     this.photo,
+    this.logo,
     this.city,
     this.state,
     this.minordervalue,
@@ -50,6 +52,7 @@ class BrandCompanyInfo {
     id = int.tryParse('${json['id'] ?? ''}');
     name = json['name'];
     photo = json['photo'];
+    logo = json['logo'];
     city = json['city'];
     state = json['state'];
     minordervalue = num.tryParse('${json['minordervalue'] ?? ''}');
@@ -65,6 +68,7 @@ class BrandCompanyInfo {
         'id': id,
         'name': name,
         'photo': photo,
+        'logo': logo,
         'city': city,
         'state': state,
         'minordervalue': minordervalue,

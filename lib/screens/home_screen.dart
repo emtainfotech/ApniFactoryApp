@@ -2135,18 +2135,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 itemCount: topCompanies.length,
                 itemBuilder: (context, index) {
                   final comp = topCompanies[index];
-                  String? fallbackProdImg;
-                  for (final p in allProducts) {
-                    if (p.companyId == comp.id &&
-                        (p.image ?? '').trim().isNotEmpty) {
-                      fallbackProdImg = p.image;
+                  String? fallbackCompImg;
+                  for (final b in allBrands) {
+                    if (b.companyId == comp.id &&
+                        AppAssetImage.buildStorageImageUrl(b.image).isNotEmpty) {
+                      fallbackCompImg = b.image;
                       break;
+                    }
+                  }
+                  if (fallbackCompImg == null) {
+                    for (final p in allProducts) {
+                      if (p.companyId == comp.id &&
+                          AppAssetImage.buildStorageImageUrl(p.image).isNotEmpty) {
+                        fallbackCompImg = p.image;
+                        break;
+                      }
                     }
                   }
                   final num mov = comp.minordervalue ?? 0;
                   return SwiggyTopOfferCompanyCard(
                     company: comp,
-                    fallbackImage: fallbackProdImg,
+                    fallbackImage: fallbackCompImg,
                     offerHeadline: index.isEven ? 'FACTORY DIRECT' : 'BULK SAVINGS',
                     offerSubline: mov > 0
                         ? 'MOV ₹${mov.toStringAsFixed(0)}'
@@ -2475,18 +2484,29 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         itemCount: belowVerifiedCompanies.length,
                         itemBuilder: (context, index) {
                           final comp = belowVerifiedCompanies[index];
-                          String? fallbackProdImg;
-                          for (final p in allProducts) {
-                            if (p.companyId == comp.id &&
-                                (p.image ?? '').trim().isNotEmpty) {
-                              fallbackProdImg = p.image;
+                          String? fallbackCompImg;
+                          for (final b in allBrands) {
+                            if (b.companyId == comp.id &&
+                                AppAssetImage.buildStorageImageUrl(b.image).isNotEmpty) {
+                              fallbackCompImg = b.image;
                               break;
                             }
                           }
-                          final String rawPhoto = (comp.photo ?? '').trim().isNotEmpty
-                              ? comp.photo!.trim()
-                              : (fallbackProdImg ?? '').trim();
-                          final String imgUrl = AppAssetImage.buildStorageImageUrl(rawPhoto);
+                          if (fallbackCompImg == null) {
+                            for (final p in allProducts) {
+                              if (p.companyId == comp.id &&
+                                  AppAssetImage.buildStorageImageUrl(p.image).isNotEmpty) {
+                                fallbackCompImg = p.image;
+                                break;
+                              }
+                            }
+                          }
+                          final String logoUrl = AppAssetImage.buildStorageImageUrl(comp.logo);
+                          final String photoUrl = AppAssetImage.buildStorageImageUrl(comp.photo);
+                          final String fallbackUrl = AppAssetImage.buildStorageImageUrl(fallbackCompImg);
+                          final String imgUrl = logoUrl.isNotEmpty
+                              ? logoUrl
+                              : (photoUrl.isNotEmpty ? photoUrl : fallbackUrl);
                           final num mov = comp.minordervalue ?? 0;
 
                           return InkWell(
@@ -2748,14 +2768,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             ],
                           ),
                           child: ClipOval(
-                            child: (brand.image != null &&
-                                    brand.image!.isNotEmpty &&
-                                    brand.image != "default.png")
+                            child: AppAssetImage.buildStorageImageUrl(brand.image).isNotEmpty
                                 ? AppNetworkImage(
                                     imageUrl: brand.image,
                                     width: 58,
                                     height: 58,
-                                    fit: BoxFit.cover,
+                                    fit: BoxFit.contain,
                                     fallbackIcon: Icons.local_offer_outlined,
                                   )
                                 : Center(

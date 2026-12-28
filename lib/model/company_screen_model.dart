@@ -71,6 +71,7 @@ class Company {
   String? crn;
   int? minordervalue;
   String? photo;
+  String? logo;
   String? city;
   String? state;
   int? pincode;
@@ -113,6 +114,7 @@ class Company {
     crn = json['crn'];
     minordervalue = json['minordervalue'];
     photo = json['photo'];
+    logo = json['logo'];
     city = json['city'];
     state = json['state'];
     pincode = json['pincode'];

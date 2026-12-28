@@ -75,9 +75,11 @@ class _BrandPageScreenState extends State<BrandPageScreen> {
               data?.companyname?.trim().isNotEmpty == true
                   ? data!.companyname!.trim()
                   : (data?.company?.name?.trim() ?? '');
-          final String bannerImage = (data?.bannerimage ?? '').trim().isNotEmpty
+          final String bannerImage = AppAssetImage.buildStorageImageUrl(data?.bannerimage).isNotEmpty
               ? data!.bannerimage!.trim()
-              : (data?.company?.photo ?? '').trim();
+              : (AppAssetImage.buildStorageImageUrl(data?.company?.logo).isNotEmpty
+                  ? data!.company!.logo!.trim()
+                  : (data?.company?.photo ?? '').trim());
           final List<Brand> brands = (data?.allBrands != null &&
                   data!.allBrands!.isNotEmpty)
               ? data.allBrands!

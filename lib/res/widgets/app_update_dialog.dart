@@ -22,8 +22,8 @@ class AppUpdateChecker {
       MethodChannel('com.app.apnifactory/bg_notif');
 
   // Compile-time defaults kept in sync with pubspec.yaml for Web / fallback.
-  static const int fallbackVersionCode = 2032;
-  static const String fallbackVersionName = '14.0.12';
+  static const int fallbackVersionCode = 2033;
+  static const String fallbackVersionName = '14.0.13';
 
   static bool _dialogOpen = false;
   static bool _dismissedInSession = false;

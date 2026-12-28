@@ -370,10 +370,12 @@ class SwiggyTopOfferCompanyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String rawPhoto = (company.photo ?? '').trim().isNotEmpty
-        ? company.photo!.trim()
-        : (fallbackImage ?? '').trim();
-    final String imgUrl = AppAssetImage.buildStorageImageUrl(rawPhoto);
+    final String logoUrl = AppAssetImage.buildStorageImageUrl(company.logo);
+    final String photoUrl = AppAssetImage.buildStorageImageUrl(company.photo);
+    final String fallbackUrl = AppAssetImage.buildStorageImageUrl(fallbackImage);
+    final String imgUrl = logoUrl.isNotEmpty
+        ? logoUrl
+        : (photoUrl.isNotEmpty ? photoUrl : fallbackUrl);
     final String locationLabel = formatCompanyLocation(company.city, company.state);
     final num mov = company.minordervalue ?? 0;
 
