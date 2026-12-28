@@ -2528,12 +2528,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       child: Stack(
                                         fit: StackFit.expand,
                                         children: [
-                                          AppNetworkImage(
-                                            imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
-                                            width: 158,
-                                            height: 112,
-                                            fit: BoxFit.cover,
-                                            fallbackIcon: Icons.factory_outlined,
+                                          Container(
+                                            color: Colors.white,
+                                            padding: const EdgeInsets.all(8),
+                                            child: AppNetworkImage(
+                                              imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
+                                              width: 158,
+                                              height: 112,
+                                              fit: BoxFit.contain,
+                                              fallbackIcon: Icons.factory_outlined,
+                                            ),
                                           ),
                                           Positioned(
                                             top: 7,

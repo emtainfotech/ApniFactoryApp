@@ -394,12 +394,16 @@ class SwiggyTopOfferCompanyCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    AppNetworkImage(
-                      imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
-                      width: 150,
-                      height: 146,
-                      fit: BoxFit.cover,
-                      fallbackIcon: Icons.factory_outlined,
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 34),
+                      child: AppNetworkImage(
+                        imageUrl: imgUrl.isNotEmpty ? imgUrl : null,
+                        width: 150,
+                        height: 146,
+                        fit: BoxFit.contain,
+                        fallbackIcon: Icons.factory_outlined,
+                      ),
                     ),
                     // Dark bottom scrim matching Swiggy Top Offers portrait cards
                     Positioned.fill(
