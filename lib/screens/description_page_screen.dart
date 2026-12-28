@@ -394,7 +394,7 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
           ),
           const SizedBox(height: 8),
 
-          // Image Carousel or Single Image
+          // Image Carousel or Single Image (with tap-to-zoom gallery & thumbnail strip)
           if (images.isEmpty)
             SizedBox(
               height: 240,
@@ -403,27 +403,33 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
               ),
             )
           else if (images.length == 1)
-            SizedBox(
-              height: 250,
-              child: AppNetworkImage(
-                imageUrl: images[0],
-                width: double.infinity,
+            GestureDetector(
+              onTap: () => _openImageGalleryViewer(context, images, 0),
+              child: SizedBox(
                 height: 250,
-                fit: BoxFit.contain,
-                fallbackIcon: Icons.format_paint_outlined,
+                child: AppNetworkImage(
+                  imageUrl: images[0],
+                  width: double.infinity,
+                  height: 250,
+                  fit: BoxFit.contain,
+                  fallbackIcon: Icons.format_paint_outlined,
+                ),
               ),
             )
           else
             CarouselSlider(
-              items: images.map((img) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: AppNetworkImage(
-                    imageUrl: img,
-                    width: double.infinity,
-                    height: 250,
-                    fit: BoxFit.contain,
-                    fallbackIcon: Icons.format_paint_outlined,
+              items: images.asMap().entries.map((entry) {
+                return GestureDetector(
+                  onTap: () => _openImageGalleryViewer(context, images, entry.key),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: AppNetworkImage(
+                      imageUrl: entry.value,
+                      width: double.infinity,
+                      height: 250,
+                      fit: BoxFit.contain,
+                      fallbackIcon: Icons.format_paint_outlined,
+                    ),
                   ),
                 );
               }).toList(),
@@ -431,6 +437,7 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
               options: CarouselOptions(
                 height: 250,
                 viewportFraction: 1.0,
+                enableInfiniteScroll: true,
                 autoPlay: true,
                 autoPlayInterval: const Duration(seconds: 4),
                 enlargeCenterPage: false,
@@ -443,51 +450,197 @@ class _DescriptionPageScreenState extends State<DescriptionPageScreen>
             ),
           const SizedBox(height: 12),
 
-          // Dynamic Active Pill Indicator & Counter
-          if (images.length > 1)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const SizedBox(width: 40),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: images.asMap().entries.map((entry) {
-                      final bool isActive = (provider.current == entry.key);
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        width: isActive ? 20 : 6,
-                        height: 6,
-                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
+          // Dynamic Active Pill Indicator, Counter & Thumbnail Strip
+          if (images.length > 1) ...[
+            Builder(
+              builder: (context) {
+                final int safeIndex =
+                    (provider.current >= 0 && provider.current < images.length)
+                        ? provider.current
+                        : 0;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const SizedBox(width: 40),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: images.asMap().entries.map((entry) {
+                          final bool isActive = (safeIndex == entry.key);
+                          return GestureDetector(
+                            onTap: () {
+                              provider.carouselSliderController.animateToPage(entry.key);
+                              setState(() {
+                                provider.current = entry.key;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 250),
+                              width: isActive ? 20 : 6,
+                              height: 6,
+                              margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(3),
+                                color: isActive ? AppColors.primaryColor : const Color(0xffD1D5DB),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(3),
-                          color: isActive ? AppColors.primaryColor : const Color(0xffD1D5DB),
+                          color: const Color(0xffF3F4F6),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                      );
-                    }).toList(),
+                        child: Text(
+                          "${safeIndex + 1}/${images.length}",
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.secondaryColor,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xffF3F4F6),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      "${provider.current + 1}/${images.length}",
-                      style: GoogleFonts.poppins(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.secondaryColor,
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 54,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: images.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, idx) {
+                  final int safeIndex =
+                      (provider.current >= 0 && provider.current < images.length)
+                          ? provider.current
+                          : 0;
+                  final bool isSelected = (idx == safeIndex);
+                  return GestureDetector(
+                    onTap: () {
+                      provider.carouselSliderController.animateToPage(idx);
+                      setState(() {
+                        provider.current = idx;
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 54,
+                      height: 54,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected ? AppColors.primaryColor : const Color(0xffE5E7EB),
+                          width: isSelected ? 2 : 1,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: AppNetworkImage(
+                          imageUrl: images[idx],
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.contain,
+                          fallbackIcon: Icons.image_outlined,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
+          ],
         ],
       ),
     );
+  }
+
+  void _openImageGalleryViewer(BuildContext context, List<String> images, int initialIndex) {
+    if (images.isEmpty) return;
+    int activeIdx = (initialIndex >= 0 && initialIndex < images.length) ? initialIndex : 0;
+    final PageController pageController = PageController(initialPage: activeIdx);
+
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: EdgeInsets.zero,
+              child: Stack(
+                children: [
+                  PageView.builder(
+                    controller: pageController,
+                    itemCount: images.length,
+                    onPageChanged: (index) => setModalState(() => activeIdx = index),
+                    itemBuilder: (ctx, idx) {
+                      return InteractiveViewer(
+                        minScale: 1.0,
+                        maxScale: 4.0,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: AppNetworkImage(
+                              imageUrl: images[idx],
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.contain,
+                              fallbackIcon: Icons.image_outlined,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  Positioned(
+                    top: 36,
+                    right: 16,
+                    child: IconButton(
+                      style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      onPressed: () => Navigator.of(dialogCtx).pop(),
+                    ),
+                  ),
+                  if (images.length > 1)
+                    Positioned(
+                      bottom: 28,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            "${activeIdx + 1} / ${images.length}",
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(pageController.dispose);
   }
 
   // 2. Product Name, Brand & Price Hero Card

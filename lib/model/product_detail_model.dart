@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class ProductDetailModel {
   bool? status;
   int? code;
@@ -113,8 +115,29 @@ class Data {
     title = json['title'];
     image = json['image'];
     description = json['description'];
-    if (json['multipleimages'] != null && json['multipleimages'] is List) {
-      multipleimages = (json['multipleimages'] as List).map((e) => e.toString()).toList();
+    if (json['multipleimages'] is List) {
+      multipleimages = (json['multipleimages'] as List)
+          .map((e) => e?.toString().trim() ?? '')
+          .where((e) => e.isNotEmpty && e.toLowerCase() != 'null')
+          .toList();
+    } else if (json['multipleimages'] is String && (json['multipleimages'] as String).trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode((json['multipleimages'] as String).trim());
+        if (decoded is List) {
+          multipleimages = decoded
+              .map((e) => e?.toString().trim() ?? '')
+              .where((e) => e.isNotEmpty && e.toLowerCase() != 'null')
+              .toList();
+        } else {
+          multipleimages = [];
+        }
+      } catch (_) {
+        multipleimages = (json['multipleimages'] as String)
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty && e.toLowerCase() != 'null')
+            .toList();
+      }
     } else {
       multipleimages = [];
     }

@@ -34,6 +34,8 @@ class ProductDetailProvider extends ChangeNotifier {
     // attributes = [];
     try {
       loadingproductDetail = true;
+      current = 0;
+      imageList = [];
       notifyListeners();
       productDetailModel = await CreatorApiServices.producDetailsDetails(
           context,
@@ -44,21 +46,32 @@ class ProductDetailProvider extends ChangeNotifier {
       if (productDetailModel != null && productDetailModel!.code == 100) {
         loadingproductDetail = false;
 
-        // attributes = productDetailModel?.data?.attributes?.map((attr) {
-        //       return {
-        //         "attributeid": attr.attributeid,
-        //         "qtyquantity": attr.quantity
-        //       };
-        //     }).toList() ??
-        //     [];
-        // log(attributes.toString());
+        final List<String> merged = [];
+        final Set<String> seen = {};
+        void addImageIfValid(String? rawUrl) {
+          final clean = (rawUrl ?? '').trim();
+          if (clean.isEmpty || clean.toLowerCase() == 'null') return;
+          if (seen.add(clean)) {
+            merged.add(clean);
+          }
+        }
+
+        final String? primaryImg = productDetailModel?.data?.image;
         final List<String> fetched =
             List<String>.from(productDetailModel?.data?.multipleimages ?? []);
-        if (fetched.isEmpty && productDetailModel?.data?.image != null && productDetailModel!.data!.image!.trim().isNotEmpty) {
-          imageList = [productDetailModel!.data!.image!.trim()];
-        } else {
-          imageList = fetched;
+        for (final url in fetched) {
+          addImageIfValid(url);
         }
+        if (merged.isEmpty) {
+          addImageIfValid(primaryImg);
+        } else if (primaryImg != null && primaryImg.trim().isNotEmpty && !seen.contains(primaryImg.trim())) {
+          final lowerBase = primaryImg.trim().toLowerCase();
+          if (!lowerBase.endsWith('/default.png') && !lowerBase.endsWith('/default.jpg')) {
+            merged.insert(0, primaryImg.trim());
+          }
+        }
+        imageList = merged;
+        current = 0;
 
         notifyListeners();
       } else {
