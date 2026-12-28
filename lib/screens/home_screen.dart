@@ -1468,7 +1468,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               children: [
                 Positioned.fill(
                   child: InkWell(
-                    onTap: () => openCompanyStoreFromProduct(context, product),
+                    onTap: () => openProductDetailsFromHome(context, product),
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
                     child: Container(
                       width: double.infinity,
@@ -1705,9 +1705,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Title Area (Opens the Product's Company Storefront)
+                  // Title Area (Opens the Product Details Matrix)
                   InkWell(
-                    onTap: () => openCompanyStoreFromProduct(context, product),
+                    onTap: () => openProductDetailsFromHome(context, product),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
@@ -1916,7 +1916,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  // 6b. Swiggy-Style Horizontal Feed Card (tapping opens Company Storefront)
+  // 6b. Swiggy-Style Horizontal Feed Card (tapping opens Product Details Matrix)
   Widget _buildSwiggyProductCard(BuildContext context, HomeProduct product) {
     final String itemKey = '${product.id ?? 0}_${product.colorId ?? "0"}';
     return SwiggyHorizontalFeedCard(
@@ -1929,7 +1929,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           });
         }
       },
-      onTap: () => openCompanyStoreFromProduct(context, product),
+      onTap: () => openProductDetailsFromHome(context, product),
     );
   }
 

@@ -35,6 +35,26 @@ String formatCompanyLocation(String? city, String? state) {
   return 'India';
 }
 
+/// Navigates directly from a Home Screen product tap to its Product Details & Variant Matrix,
+/// falling back to the Company Storefront only if the product ID is missing.
+void openProductDetailsFromHome(BuildContext context, HomeProduct product) {
+  final int prodId = product.id ?? 0;
+  if (prodId > 0) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DescriptionPageScreen(
+          productId: prodId,
+          colorId: product.colorId ?? '0',
+        ),
+      ),
+    );
+    return;
+  }
+
+  openCompanyStoreFromProduct(context, product);
+}
+
 /// Navigates from a product tap to the product's Company Store storefront
 /// when [product.companyId] is available, falling back to details if absent.
 void openCompanyStoreFromProduct(BuildContext context, HomeProduct product) {

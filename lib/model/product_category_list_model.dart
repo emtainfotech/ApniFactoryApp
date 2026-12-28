@@ -25,9 +25,39 @@ class ProductCategoryListScreenModel {
   }
 }
 
+class MatrixBrandGroup {
+  final String key;
+  final int id;
+  final String name;
+  final String image;
+  final int productCount;
+
+  const MatrixBrandGroup({
+    required this.key,
+    required this.id,
+    required this.name,
+    required this.image,
+    required this.productCount,
+  });
+
+  factory MatrixBrandGroup.fromJson(Map<String, dynamic> json) {
+    final int id = int.tryParse('${json['id'] ?? 0}') ?? 0;
+    final String name = (json['name'] ?? '').toString().trim();
+    final String key = name.isNotEmpty ? name.toLowerCase() : 'id:$id';
+    return MatrixBrandGroup(
+      key: key,
+      id: id,
+      name: name.isNotEmpty ? name : 'Brand #$id',
+      image: (json['image'] ?? '').toString().trim(),
+      productCount: int.tryParse('${json['product_count'] ?? 0}') ?? 0,
+    );
+  }
+}
+
 class Data {
   List<Product>? product;
   List<Subcategory>? subcategory;
+  List<MatrixBrandGroup> brands = [];
   String? bannerimage;
   String? brandname;
   int? companyId;
@@ -37,11 +67,13 @@ class Data {
   Data(
       {this.product,
       this.subcategory,
+      List<MatrixBrandGroup>? brands,
       this.bannerimage,
       this.brandname,
       this.companyId,
       this.companyName,
-      this.isPurchasable = true});
+      this.isPurchasable = true})
+      : brands = brands ?? [];
 
   Data.fromJson(Map<String, dynamic> json) {
     if (json['product'] != null) {
@@ -55,6 +87,12 @@ class Data {
       json['subcategory'].forEach((v) {
         subcategory!.add(new Subcategory.fromJson(v));
       });
+    }
+    if (json['brands'] is List) {
+      brands = (json['brands'] as List)
+          .whereType<Map>()
+          .map((e) => MatrixBrandGroup.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
     }
     bannerimage = json['bannerimage'];
     brandname = json['brandname'];
@@ -143,6 +181,9 @@ class Product {
   String? catalogueType;
   bool supportsShades = true;
   int? pid;
+  int? brandId;
+  String? brandName;
+  String? brandImage;
   String? color;
   String? hexcode;
   String? hexcodeImage;
@@ -160,6 +201,9 @@ class Product {
       this.cid,
       this.categoryname,
       this.pid,
+      this.brandId,
+      this.brandName,
+      this.brandImage,
       this.color,
       this.hexcode,
       this.hexcodeImage,
@@ -185,6 +229,9 @@ class Product {
             ? rawShades
             : !['0', 'false', 'no'].contains(rawShades.toString().trim().toLowerCase()));
     pid = int.tryParse('${json['pid'] ?? json['id'] ?? json['product_id'] ?? ''}');
+    brandId = int.tryParse('${json['brand_id'] ?? json['brandId'] ?? ''}');
+    brandName = json['brand_name']?.toString().trim();
+    brandImage = json['brand_image']?.toString().trim();
     color = json['color'];
     hexcode = json['hexcode'];
     hexcodeImage = json['hexcode_image'];

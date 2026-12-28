@@ -1,5 +1,5 @@
 import 'package:apni_factory/model/product_category_list_model.dart'
-    show ProductSizeVariant;
+    show MatrixBrandGroup, ProductSizeVariant;
 import 'package:apni_factory/provider/cart_screen_provider.dart';
 import 'package:apni_factory/provider/product_category_list_screen_provider.dart';
 import 'package:apni_factory/res/asset_image.dart';
@@ -300,7 +300,21 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
               : (provider.productCategoryListScreenModel?.data?.subcategory ??
                   []);
           final products = provider.productDetails ?? [];
+          final availableBrands = provider.currentAvailableBrands;
+          final bool showBrandSelectorFirst =
+              widget.bid == 0 && provider.shouldPromptBrandSelection;
+          final filteredProducts = provider.filteredMatrixProducts;
           final visibleProducts = provider.paginatedProducts;
+          MatrixBrandGroup? activeBrandObj;
+          if (provider.selectedMatrixBrandKey != null &&
+              provider.selectedMatrixBrandKey != '_ALL_') {
+            for (final b in availableBrands) {
+              if (b.key == provider.selectedMatrixBrandKey) {
+                activeBrandObj = b;
+                break;
+              }
+            }
+          }
 
           return Stack(
             children: [
@@ -445,54 +459,141 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
                                   ],
                                 ),
                               )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Subcategory Header Tag
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 8),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      border: Border(
-                                        bottom: BorderSide(
-                                            color: Color(0xFFEEEEEE), width: 1),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          provider.hasMoreProducts
-                                              ? "Showing ${visibleProducts.length} of ${products.length}"
-                                              : "${products.length} Products Found",
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF6B7280),
+                            : showBrandSelectorFirst
+                                ? _buildBrandSelectionPane(
+                                    context,
+                                    provider,
+                                    availableBrands,
+                                    products.length,
+                                  )
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      // Selected Brand Filter / Subcategory Header Tag
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 8),
+                                        decoration: const BoxDecoration(
+                                          color: Colors.white,
+                                          border: Border(
+                                            bottom: BorderSide(
+                                                color: Color(0xFFEEEEEE),
+                                                width: 1),
                                           ),
                                         ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFDCFCE7),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            "FACTORY RATES",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 8.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF166534),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(
+                                              child: Row(
+                                                children: [
+                                                  if (widget.bid == 0 &&
+                                                      availableBrands.length >=
+                                                          2) ...[
+                                                    InkWell(
+                                                      onTap: () => provider
+                                                          .selectMatrixBrand(
+                                                              null),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8),
+                                                      child: Container(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal: 8,
+                                                                vertical: 4),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: const Color(
+                                                              0xFFFFF7ED),
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(8),
+                                                          border: Border.all(
+                                                              color: const Color(
+                                                                  0xFFFED7AA)),
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            const Icon(
+                                                                Icons
+                                                                    .arrow_back_ios_new_rounded,
+                                                                size: 11,
+                                                                color: Color(
+                                                                    0xFFEA580C)),
+                                                            const SizedBox(
+                                                                width: 4),
+                                                            Text(
+                                                              'Brands',
+                                                              style: GoogleFonts
+                                                                  .poppins(
+                                                                fontSize: 10.5,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                                color: const Color(
+                                                                    0xFFEA580C),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                  ],
+                                                  Flexible(
+                                                    child: Text(
+                                                      activeBrandObj != null
+                                                          ? "${activeBrandObj.name} (${filteredProducts.length})"
+                                                          : (provider
+                                                                  .hasMoreProducts
+                                                              ? "Showing ${visibleProducts.length} of ${filteredProducts.length}"
+                                                              : "${filteredProducts.length} Products Found"),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style:
+                                                          GoogleFonts.poppins(
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: const Color(
+                                                            0xFF374151),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
-                                          ),
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFDCFCE7),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                "FACTORY RATES",
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 8.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color:
+                                                      const Color(0xFF166534),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  ),
+                                      ),
 
                                   // Paired Adaptive 2-Column Product Matrix (prevents long-name clipping)
                                   Expanded(
@@ -576,6 +677,183 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildBrandSelectionPane(
+    BuildContext context,
+    ProductCategoryListScreenProvider provider,
+    List<MatrixBrandGroup> brands,
+    int totalProductsCount,
+  ) {
+    final String catTitle =
+        (provider.selectedCategory ?? 'This Category').trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFEEEEEE), width: 1),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Select Brand in $catTitle',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF111827),
+                      ),
+                    ),
+                    Text(
+                      '${brands.length} Brands • Tap a brand to view its products',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => provider.selectMatrixBrand('_ALL_'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  'All ($totalProductsCount)',
+                  style: GoogleFonts.poppins(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFFEA580C),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 88),
+            physics: const BouncingScrollPhysics(),
+            itemCount: brands.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 0.88,
+            ),
+            itemBuilder: (context, index) {
+              final brand = brands[index];
+              final String imgUrl =
+                  AppAssetImage.buildStorageImageUrl(brand.image);
+              return InkWell(
+                onTap: () => provider.selectMatrixBrand(brand.key),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.03),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF9FAFB),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: imgUrl.isNotEmpty
+                              ? AppNetworkImage(
+                                  imageUrl: imgUrl,
+                                  fit: BoxFit.contain,
+                                  fallbackIcon: Icons.loyalty_outlined,
+                                )
+                              : Center(
+                                  child: CircleAvatar(
+                                    radius: 26,
+                                    backgroundColor: const Color(0xFFFFF7ED),
+                                    child: Text(
+                                      brand.name.isNotEmpty
+                                          ? brand.name[0].toUpperCase()
+                                          : 'B',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        color: const Color(0xFFEA580C),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        brand.name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF111827),
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF7ED),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFFFED7AA)),
+                        ),
+                        child: Text(
+                          '${brand.productCount} ${brand.productCount == 1 ? 'Product' : 'Products'} →',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFEA580C),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

@@ -21,22 +21,113 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
   List? productDetails;
   List? subCategoryDetails;
   int _visibleProductCount = pageSize;
+  String? selectedMatrixBrandKey; // null => show brand picker when >= 2 brands exist, '_ALL_' => all, else brand key
 
-  /// Incrementally slices the loaded product list to avoid rendering hundreds
-  /// of complex grid tiles at once while preserving instant filtering.
-  List get paginatedProducts {
+  static String? brandGroupKeyForProduct(dynamic prod) {
+    if (prod == null) return null;
+    final String name = (prod.brandName ?? '').toString().trim();
+    final int bid = int.tryParse('${prod.brandId ?? 0}') ?? 0;
+    if (name.isEmpty && bid <= 0) return null;
+    return name.isNotEmpty ? name.toLowerCase() : 'id:$bid';
+  }
+
+  /// Distinct brands present among currently loaded products (with product counts & logos).
+  List<MatrixBrandGroup> get currentAvailableBrands {
     final all = productDetails ?? [];
+    final Map<String, MatrixBrandGroup> map = {};
+    final Map<String, Set<int>> prodIdsByKey = {};
+
+    for (final p in all) {
+      final String? key = brandGroupKeyForProduct(p);
+      if (key == null) continue;
+      final int bid = int.tryParse('${p.brandId ?? 0}') ?? 0;
+      final String bName = (p.brandName ?? '').toString().trim();
+      final String bImg = (p.brandImage ?? '').toString().trim();
+      final int pid = int.tryParse('${p.pid ?? 0}') ?? 0;
+      prodIdsByKey.putIfAbsent(key, () => <int>{});
+      if (pid > 0) prodIdsByKey[key]!.add(pid);
+
+      if (!map.containsKey(key)) {
+        map[key] = MatrixBrandGroup(
+          key: key,
+          id: bid,
+          name: bName.isNotEmpty ? bName : 'Brand #$bid',
+          image: bImg,
+          productCount: 0,
+        );
+      } else if (map[key]!.image.isEmpty && bImg.isNotEmpty) {
+        map[key] = MatrixBrandGroup(
+          key: key,
+          id: map[key]!.id > 0 ? map[key]!.id : bid,
+          name: map[key]!.name,
+          image: bImg,
+          productCount: 0,
+        );
+      }
+    }
+
+    // Merge fallback logos/names from response `brands` list if any product lacked brand_image
+    final respBrands = productListBySubCategoryScreenModel?.data?.brands ??
+        productCategoryListScreenModel?.data?.brands ??
+        const <MatrixBrandGroup>[];
+    for (final rb in respBrands) {
+      if (map.containsKey(rb.key) && map[rb.key]!.image.isEmpty && rb.image.isNotEmpty) {
+        map[rb.key] = MatrixBrandGroup(
+          key: rb.key,
+          id: map[rb.key]!.id > 0 ? map[rb.key]!.id : rb.id,
+          name: map[rb.key]!.name,
+          image: rb.image,
+          productCount: 0,
+        );
+      }
+    }
+
+    final result = map.entries.map((e) {
+      final count = prodIdsByKey[e.key]?.length ?? 0;
+      return MatrixBrandGroup(
+        key: e.key,
+        id: e.value.id,
+        name: e.value.name,
+        image: e.value.image,
+        productCount: count > 0 ? count : 1,
+      );
+    }).toList();
+    result.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return result;
+  }
+
+  bool get shouldPromptBrandSelection {
+    if ((selectedBid ?? 0) > 0) return false;
+    return currentAvailableBrands.length >= 2 && selectedMatrixBrandKey == null;
+  }
+
+  List get filteredMatrixProducts {
+    final all = productDetails ?? [];
+    final String? key = selectedMatrixBrandKey;
+    if (key == null || key == '_ALL_') return all;
+    return all.where((p) => brandGroupKeyForProduct(p) == key).toList();
+  }
+
+  void selectMatrixBrand(String? brandKey) {
+    selectedMatrixBrandKey = brandKey;
+    _visibleProductCount = pageSize;
+    notifyListeners();
+  }
+
+  /// Incrementally slices the loaded (and brand-filtered) product list.
+  List get paginatedProducts {
+    final all = filteredMatrixProducts;
     if (all.length <= _visibleProductCount) return all;
     return all.sublist(0, _visibleProductCount);
   }
 
   bool get hasMoreProducts {
-    final all = productDetails ?? [];
+    final all = filteredMatrixProducts;
     return _visibleProductCount < all.length;
   }
 
   void loadMoreProducts() {
-    final all = productDetails ?? [];
+    final all = filteredMatrixProducts;
     if (_visibleProductCount >= all.length) return;
     _visibleProductCount =
         (_visibleProductCount + pageSize).clamp(0, all.length);
@@ -59,6 +150,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
       errorMessage = null;
       loadingProductCategoryListScreen = true;
       selectedCmpid = cmpid;
+      selectedMatrixBrandKey = null;
       _visibleProductCount = pageSize;
       notifyListeners();
 
@@ -133,6 +225,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
     try {
       loadingProductListBySubcategory = true;
       errorMessage = null;
+      selectedMatrixBrandKey = null;
       _visibleProductCount = pageSize;
       notifyListeners();
 
@@ -231,6 +324,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
     selectedSid = 0;
     selectedScid = 0;
     selectedCmpid = 0;
+    selectedMatrixBrandKey = null;
     errorMessage = null;
     _visibleProductCount = pageSize;
     productDetails = null;

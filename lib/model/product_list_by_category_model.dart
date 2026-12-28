@@ -1,5 +1,5 @@
 import 'package:apni_factory/model/product_category_list_model.dart'
-    show ProductSizeVariant;
+    show MatrixBrandGroup, ProductSizeVariant;
 
 class ProductListByCategoryScreenModel {
   bool? status;
@@ -32,6 +32,7 @@ class ProductListByCategoryScreenModel {
 class Data {
   List<Product>? product;
   List<Subcategory>? subcategory;
+  List<MatrixBrandGroup> brands = [];
   String? bannerimage;
   String? brandname;
 
@@ -42,11 +43,13 @@ class Data {
   Data(
       {this.product,
       this.subcategory,
+      List<MatrixBrandGroup>? brands,
       this.bannerimage,
       this.brandname,
       this.companyId,
       this.companyName,
-      this.isPurchasable = true});
+      this.isPurchasable = true})
+      : brands = brands ?? [];
 
   Data.fromJson(Map<String, dynamic> json) {
     if (json['product'] != null) {
@@ -60,6 +63,12 @@ class Data {
       json['subcategory'].forEach((v) { 
         subcategory!.add(new Subcategory.fromJson(v));
       });
+    }
+    if (json['brands'] is List) {
+      brands = (json['brands'] as List)
+          .whereType<Map>()
+          .map((e) => MatrixBrandGroup.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
     }
     bannerimage = json['bannerimage'];
     brandname = json['brandname'];
@@ -96,6 +105,9 @@ class Product {
   int? cid;
   String? categoryname;
   int? pid;
+  int? brandId;
+  String? brandName;
+  String? brandImage;
   String? color;
   String? hexcode;
   String? hexcodeImage;
@@ -113,6 +125,9 @@ class Product {
       this.cid,
       this.categoryname,
       this.pid,
+      this.brandId,
+      this.brandName,
+      this.brandImage,
       this.color,
       this.hexcode,
       this.hexcodeImage,
@@ -131,6 +146,9 @@ class Product {
     cid = json['cid'];
     categoryname = json['categoryname'];
     pid = int.tryParse('${json['pid'] ?? json['id'] ?? json['product_id'] ?? ''}');
+    brandId = int.tryParse('${json['brand_id'] ?? json['brandId'] ?? ''}');
+    brandName = json['brand_name']?.toString().trim();
+    brandImage = json['brand_image']?.toString().trim();
     color = json['color'];
     hexcode = json['hexcode'];
     hexcodeImage = json['hexcode_image'];
