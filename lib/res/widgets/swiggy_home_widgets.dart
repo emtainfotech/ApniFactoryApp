@@ -8,6 +8,7 @@ import 'package:apni_factory/res/widgets/product_cart_stepper_button.dart';
 import 'package:apni_factory/res/widgets/product_size_picker_sheet.dart';
 import 'package:apni_factory/screens/brand_page_screen.dart';
 import 'package:apni_factory/screens/description_page_screen.dart';
+import 'package:apni_factory/screens/product_category_page_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -35,24 +36,44 @@ String formatCompanyLocation(String? city, String? state) {
   return 'India';
 }
 
-/// Navigates directly from a Home Screen product tap to its Product Details & Variant Matrix,
-/// falling back to the Company Storefront only if the product ID is missing.
+/// Navigates from a Home Screen product tap directly to the Product Matrix
+/// (showing all relevant shades & sizes for that product/brand/category),
+/// falling back to the Company Storefront or Details only if category/company IDs are absent.
 void openProductDetailsFromHome(BuildContext context, HomeProduct product) {
+  final int catId = product.categoryId ?? 0;
+  final int companyId = product.companyId ?? 0;
+  final int brandId = product.brandId ?? 0;
   final int prodId = product.id ?? 0;
-  if (prodId > 0) {
+
+  if (catId > 0) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => DescriptionPageScreen(
-          productId: prodId,
-          colorId: product.colorId ?? '0',
+        builder: (_) => ProductCategoryPageScreen(
+          bid: brandId,
+          cid: catId,
+          cmpid: companyId,
+          focusPid: prodId,
         ),
       ),
     );
     return;
   }
 
-  openCompanyStoreFromProduct(context, product);
+  if (companyId > 0) {
+    openCompanyStoreFromProduct(context, product);
+    return;
+  }
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => DescriptionPageScreen(
+        productId: prodId,
+        colorId: product.colorId ?? '0',
+      ),
+    ),
+  );
 }
 
 /// Navigates from a product tap to the product's Company Store storefront

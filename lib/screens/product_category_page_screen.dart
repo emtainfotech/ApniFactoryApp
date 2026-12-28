@@ -21,12 +21,14 @@ class ProductCategoryPageScreen extends StatefulWidget {
   final int cid;
   final int scid;
   final int cmpid;
+  final int focusPid;
   const ProductCategoryPageScreen({
     super.key,
     required this.bid,
     required this.cid,
     this.scid = 0,
     this.cmpid = 0,
+    this.focusPid = 0,
   });
 
   @override
@@ -77,6 +79,7 @@ class _ProductCategoryPageScreenState extends State<ProductCategoryPageScreen> {
       cid: widget.cid,
       scid: widget.scid,
       cmpid: widget.cmpid,
+      focusPid: widget.focusPid,
     );
     await cartProvider.userCart(context: context, isSilent: true);
   }

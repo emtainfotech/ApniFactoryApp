@@ -22,6 +22,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
   List? subCategoryDetails;
   int _visibleProductCount = pageSize;
   String? selectedMatrixBrandKey; // null => show brand picker when >= 2 brands exist, '_ALL_' => all, else brand key
+  int focusProductId = 0;
 
   static String? brandGroupKeyForProduct(dynamic prod) {
     if (prod == null) return null;
@@ -97,15 +98,30 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
   }
 
   bool get shouldPromptBrandSelection {
-    if ((selectedBid ?? 0) > 0) return false;
+    if ((selectedBid ?? 0) > 0 || focusProductId > 0) return false;
     return currentAvailableBrands.length >= 2 && selectedMatrixBrandKey == null;
   }
 
   List get filteredMatrixProducts {
     final all = productDetails ?? [];
     final String? key = selectedMatrixBrandKey;
-    if (key == null || key == '_ALL_') return all;
-    return all.where((p) => brandGroupKeyForProduct(p) == key).toList();
+    final List baseList = (key == null || key == '_ALL_')
+        ? all
+        : all.where((p) => brandGroupKeyForProduct(p) == key).toList();
+    if (focusProductId <= 0 || baseList.length <= 1) {
+      return baseList;
+    }
+    final List prioritized = [];
+    final List rest = [];
+    for (final p in baseList) {
+      final int pid = int.tryParse('${p.pid ?? 0}') ?? 0;
+      if (pid == focusProductId) {
+        prioritized.add(p);
+      } else {
+        rest.add(p);
+      }
+    }
+    return prioritized.isEmpty ? baseList : [...prioritized, ...rest];
   }
 
   void selectMatrixBrand(String? brandKey) {
@@ -140,6 +156,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
     required int cid,
     int scid = 0,
     int cmpid = 0,
+    int focusPid = 0,
   }) async {
     try {
       productCategoryListScreenModel = null;
@@ -150,6 +167,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
       errorMessage = null;
       loadingProductCategoryListScreen = true;
       selectedCmpid = cmpid;
+      focusProductId = focusPid;
       selectedMatrixBrandKey = null;
       _visibleProductCount = pageSize;
       notifyListeners();
@@ -225,6 +243,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
     try {
       loadingProductListBySubcategory = true;
       errorMessage = null;
+      focusProductId = 0;
       selectedMatrixBrandKey = null;
       _visibleProductCount = pageSize;
       notifyListeners();
@@ -324,6 +343,7 @@ class ProductCategoryListScreenProvider extends ChangeNotifier {
     selectedSid = 0;
     selectedScid = 0;
     selectedCmpid = 0;
+    focusProductId = 0;
     selectedMatrixBrandKey = null;
     errorMessage = null;
     _visibleProductCount = pageSize;
