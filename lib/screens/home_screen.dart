@@ -1930,6 +1930,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         }
       },
       onTap: () => openProductDetailsFromHome(context, product),
+      onVisitFactory: () => openCompanyStoreFromProduct(context, product),
     );
   }
 

@@ -617,10 +617,12 @@ class SwiggyTopOfferCompanyCard extends StatelessWidget {
 }
 
 /// Swiggy horizontal-split feed card matching the reference feed screenshots.
-/// Tapping opens the product's Company Storefront ([BrandPageScreen]).
+/// Tapping the card calls [onTap] (Product Matrix), while tapping "Visit Factory"
+/// calls [onVisitFactory] (defaulting to [openCompanyStoreFromProduct] / [BrandPageScreen]).
 class SwiggyHorizontalFeedCard extends StatelessWidget {
   final HomeProduct product;
   final VoidCallback onTap;
+  final VoidCallback? onVisitFactory;
   final HomeProductSizeVariant? selectedVariant;
   final ValueChanged<HomeProductSizeVariant>? onVariantSelected;
 
@@ -628,6 +630,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
     super.key,
     required this.product,
     required this.onTap,
+    this.onVisitFactory,
     this.selectedVariant,
     this.onVariantSelected,
   });
@@ -1101,8 +1104,7 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     // Swiggy Footer Pill ("FACTORY RATES" + "Visit Factory")
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [Color(0xFFFFF5F5), Color(0xFFFFFFFF)],
@@ -1129,24 +1131,37 @@ class SwiggyHorizontalFeedCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Visit Factory',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFFEA580C),
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: onVisitFactory ??
+                                  () => openCompanyStoreFromProduct(
+                                      context, product),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 3),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Visit Factory',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFFEA580C),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    const Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 11,
+                                      color: Color(0xFFEA580C),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 2),
-                              const Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 11,
-                                color: Color(0xFFEA580C),
-                              ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
